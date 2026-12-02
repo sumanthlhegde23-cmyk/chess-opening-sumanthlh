@@ -1,8 +1,12 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
-import { Chess, Square } from 'chess.js';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import { Chess, PieceSymbol, Square } from 'chess.js';
 import { ChessPiece } from './ChessPiece';
 import { boardThemes, BoardTheme } from '../utils/boardThemes';
 import { chessAudio } from '../utils/sound';
+import {
+  isLegalPromotionMove,
+  useChessboardDrag,
+} from '../utils/boardDrag';
 
 interface ChessboardProps {
   fen: string;
@@ -16,6 +20,8 @@ interface ChessboardProps {
   className?: string;
 }
 
+const PROMOTION_PIECES: PieceSymbol[] = ['q', 'r', 'b', 'n'];
+
 export const Chessboard: React.FC<ChessboardProps> = ({
   fen,
   flipped = false,
@@ -28,9 +34,14 @@ export const Chessboard: React.FC<ChessboardProps> = ({
   className = '',
 }) => {
   const currentTheme: BoardTheme = boardThemes[theme] || boardThemes.maple || boardThemes.emerald;
+  const boardRef = useRef<HTMLDivElement | null>(null);
   const [selectedSquare, setSelectedSquare] = useState<Square | null>(null);
-  const [draggedSquare, setDraggedSquare] = useState<Square | null>(null);
   const [feedbackEffect, setFeedbackEffect] = useState<'success' | 'deviation' | null>(null);
+  const [pendingPromotion, setPendingPromotion] = useState<{
+    from: Square;
+    to: Square;
+    color: 'w' | 'b';
+  } | null>(null);
 
   // Initialize a chess.js instance based on current FEN to compute legal moves & check state
   const chessInstance = useMemo(() => {
@@ -66,68 +77,134 @@ export const Chessboard: React.FC<ChessboardProps> = ({
     if (!selectedSquare || !interactive) return [];
     try {
       const moves = chessInstance.moves({ square: selectedSquare, verbose: true });
-      return moves.map(m => m.to as Square);
+      return moves.map((m) => m.to as Square);
     } catch {
       return [];
     }
   }, [selectedSquare, chessInstance, interactive]);
 
-  // Clear selection when FEN changes
+  // Clear selection and promotion dialog when FEN changes
   useEffect(() => {
     setSelectedSquare(null);
+    setPendingPromotion(null);
   }, [fen]);
 
-  const handleSquareClick = useCallback((square: Square) => {
-    if (!interactive) return;
+  const executeLegalMove = useCallback(
+    (from: Square, to: Square, promotionPiece?: PieceSymbol): boolean => {
+      if (!interactive) return false;
+      const moves = chessInstance.moves({ square: from, verbose: true });
+      const matchingMoves = moves.filter((m) => m.to === to);
+      if (matchingMoves.length === 0) return false;
 
-    // If already selected the same square, deselect
-    if (selectedSquare === square) {
+      // If this is a pawn promotion and the user hasn't picked a piece yet, open promotion chooser
+      if (!promotionPiece && isLegalPromotionMove(fen, from, to)) {
+        const piece = chessInstance.get(from);
+        setPendingPromotion({
+          from,
+          to,
+          color: piece?.color || turn,
+        });
+        setSelectedSquare(null);
+        return true;
+      }
+
+      const matchedMove = promotionPiece
+        ? matchingMoves.find((m) => m.promotion === promotionPiece) || matchingMoves[0]
+        : matchingMoves[0];
+
+      if (!matchedMove) return false;
+
+      const isCorrect = expectedNextMove ? matchedMove.san === expectedNextMove : true;
+
+      if (matchedMove.captured) {
+        chessAudio.playCapture();
+      } else {
+        chessAudio.playMove();
+      }
+
+      if (isCorrect) {
+        setFeedbackEffect('success');
+        setTimeout(() => setFeedbackEffect(null), 600);
+      } else {
+        setFeedbackEffect('deviation');
+        setTimeout(() => setFeedbackEffect(null), 700);
+      }
+
+      if (onMoveAttempt) {
+        onMoveAttempt(from, to, matchedMove.san, isCorrect);
+      }
+
       setSelectedSquare(null);
-      return;
-    }
+      setPendingPromotion(null);
+      return true;
+    },
+    [interactive, chessInstance, fen, turn, expectedNextMove, onMoveAttempt]
+  );
 
-    // If another piece is already selected, try to execute the move
-    if (selectedSquare) {
-      const moves = chessInstance.moves({ square: selectedSquare, verbose: true });
-      const matchedMove = moves.find(m => m.to === square);
+  const canDragPiece = useCallback(
+    (_square: Square, piece: { type: PieceSymbol; color: 'w' | 'b' }) => {
+      if (!interactive || pendingPromotion) return false;
+      if (chessInstance.isGameOver()) return false;
+      return piece.color === turn;
+    },
+    [interactive, pendingPromotion, chessInstance, turn]
+  );
 
-      if (matchedMove) {
-        const isCorrect = expectedNextMove ? matchedMove.san === expectedNextMove : true;
+  const {
+    dragState,
+    floatingRef,
+    handlePiecePointerDown,
+    shouldSuppressClick,
+  } = useChessboardDrag({
+    boardRef,
+    flipped,
+    enabled: interactive && !pendingPromotion,
+    resetKey: fen,
+    canDragPiece,
+    onDragStartSelect: (sq) => setSelectedSquare(sq),
+    onDropMove: (from, to) => executeLegalMove(from, to),
+  });
 
-        if (matchedMove.captured) {
-          chessAudio.playCapture();
-        } else {
-          chessAudio.playMove();
-        }
+  const handleSquareClick = useCallback(
+    (square: Square) => {
+      if (!interactive || pendingPromotion) return;
+      if (shouldSuppressClick()) return;
 
-        if (isCorrect) {
-          setFeedbackEffect('success');
-          setTimeout(() => setFeedbackEffect(null), 600);
-        } else {
-          setFeedbackEffect('deviation');
-          setTimeout(() => setFeedbackEffect(null), 700);
-        }
-
-        if (onMoveAttempt) {
-          onMoveAttempt(selectedSquare, square, matchedMove.san, isCorrect);
-        }
-
+      // If already selected the same square, deselect
+      if (selectedSquare === square) {
         setSelectedSquare(null);
         return;
       }
-    }
 
-    // Otherwise, select the square if it has a piece of the active side (or any piece if not in strict training)
-    const piece = chessInstance.get(square);
-    if (piece) {
-      if (trainingMode && piece.color !== turn) {
-        return; // In training mode only select active side
+      // If another piece is already selected, try to execute the move
+      if (selectedSquare) {
+        if (executeLegalMove(selectedSquare, square)) {
+          return;
+        }
       }
-      setSelectedSquare(square);
-    } else {
-      setSelectedSquare(null);
-    }
-  }, [selectedSquare, chessInstance, interactive, trainingMode, turn, expectedNextMove, onMoveAttempt]);
+
+      // Otherwise, select the square if it has a piece of the active side
+      const piece = chessInstance.get(square);
+      if (piece) {
+        if ((trainingMode || piece.color !== turn) && piece.color !== turn) {
+          return;
+        }
+        setSelectedSquare(square);
+      } else {
+        setSelectedSquare(null);
+      }
+    },
+    [
+      interactive,
+      pendingPromotion,
+      shouldSuppressClick,
+      selectedSquare,
+      executeLegalMove,
+      chessInstance,
+      trainingMode,
+      turn,
+    ]
+  );
 
   const files = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
   const ranks = ['8', '7', '6', '5', '4', '3', '2', '1'];
@@ -137,10 +214,13 @@ export const Chessboard: React.FC<ChessboardProps> = ({
 
   return (
     <div
+      ref={boardRef}
       id="chessboard-container"
       className={`relative select-none aspect-square w-full max-w-[540px] mx-auto rounded-xl shadow-2xl border-4 ${
         currentTheme.frameClass || 'border-[#272b35]'
-      } overflow-hidden bg-[#181a20] transition-all duration-300 ${className}`}
+      } overflow-hidden bg-[#181a20] transition-all duration-300 ${
+        interactive ? 'touch-none' : ''
+      } ${className}`}
       style={
         currentTheme.boardImage
           ? {
@@ -162,6 +242,9 @@ export const Chessboard: React.FC<ChessboardProps> = ({
             const isLegalDest = legalDestinations.includes(square);
             const isLastMoveSquare = lastMove && (lastMove.from === square || lastMove.to === square);
             const isKingInCheck = kingInCheckSquare === square;
+            const isBeingDragged = dragState?.from === square;
+            const isDragHover =
+              dragState && !dragState.isReturning && dragState.hoverSquare === square;
 
             // Base square background (transparent if wood image board, otherwise solid theme color)
             const squareBaseBg = currentTheme.boardImage
@@ -183,19 +266,16 @@ export const Chessboard: React.FC<ChessboardProps> = ({
                 key={square}
                 id={`square-${square}`}
                 onClick={() => handleSquareClick(square)}
-                onDragOver={(e) => {
-                  e.preventDefault();
-                }}
-                onDrop={(e) => {
-                  e.preventDefault();
-                  if (draggedSquare && draggedSquare !== square) {
-                    handleSquareClick(square);
+                onPointerDown={(e) => {
+                  if (piece) {
+                    handlePiecePointerDown(e, square, piece);
                   }
-                  setDraggedSquare(null);
                 }}
                 className={`relative w-full h-full flex items-center justify-center cursor-pointer transition-colors duration-150 ${squareBaseBg} ${
                   isLastMoveSquare ? currentTheme.highlightSquare : ''
                 } ${isSelected ? currentTheme.selectSquare : ''} ${
+                  isDragHover ? 'ring-3 ring-amber-300/90 ring-inset' : ''
+                } ${
                   isKingInCheck ? 'bg-red-500/60 ring-4 ring-red-600 ring-inset' : ''
                 }`}
               >
@@ -228,18 +308,12 @@ export const Chessboard: React.FC<ChessboardProps> = ({
                   </span>
                 )}
 
-                {/* Piece rendering with drag support */}
+                {/* Piece rendering (hidden from origin while floating in drag overlay) */}
                 {piece && (
                   <div
-                    draggable={interactive}
-                    onDragStart={() => {
-                      setSelectedSquare(square);
-                      setDraggedSquare(square);
-                    }}
-                    onDragEnd={() => setDraggedSquare(null)}
-                    className={`w-[90%] h-[90%] relative z-10 flex items-center justify-center transition-transform select-none ${
-                      interactive ? 'cursor-grab active:cursor-grabbing' : 'cursor-default'
-                    } ${isSelected ? 'scale-105 drop-shadow-xl' : ''}`}
+                    className={`w-[90%] h-[90%] relative z-10 flex items-center justify-center transition-transform select-none pointer-events-none ${
+                      isBeingDragged ? 'opacity-20 scale-90' : ''
+                    } ${isSelected && !isBeingDragged ? 'scale-105 drop-shadow-xl' : ''}`}
                   >
                     <ChessPiece type={piece.type} color={piece.color} />
                   </div>
@@ -249,6 +323,55 @@ export const Chessboard: React.FC<ChessboardProps> = ({
           })
         )}
       </div>
+
+      {/* Chess.com-style Floating Dragged Piece Layer */}
+      {dragState && (
+        <div
+          ref={floatingRef}
+          data-testid="floating-drag-piece"
+          aria-hidden="true"
+          style={{
+            width: `${dragState.squareSize}px`,
+            height: `${dragState.squareSize}px`,
+            willChange: 'transform',
+          }}
+          className="pointer-events-none absolute left-0 top-0 z-50 flex items-center justify-center p-0.5 drop-shadow-[0_14px_20px_rgba(0,0,0,0.55)]"
+        >
+          <ChessPiece type={dragState.piece.type} color={dragState.piece.color} />
+        </div>
+      )}
+
+      {/* Pawn Promotion Picker Overlay */}
+      {pendingPromotion && (
+        <div
+          className="absolute inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-[2px] p-4"
+          onClick={() => setPendingPromotion(null)}
+        >
+          <div
+            className="rounded-xl border border-amber-400/50 bg-[#151822] p-3 shadow-2xl space-y-2"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="text-center text-xs font-bold uppercase tracking-wider text-amber-300">
+              Choose Promotion
+            </div>
+            <div className="grid grid-cols-4 gap-2">
+              {PROMOTION_PIECES.map((promo) => (
+                <button
+                  key={promo}
+                  type="button"
+                  onClick={() =>
+                    executeLegalMove(pendingPromotion.from, pendingPromotion.to, promo)
+                  }
+                  className="h-14 w-14 rounded-lg border border-zinc-700 bg-zinc-900/90 p-1.5 hover:border-amber-400 hover:bg-amber-500/20 transition-colors cursor-pointer"
+                  title={`Promote to ${promo.toUpperCase()}`}
+                >
+                  <ChessPiece type={promo} color={pendingPromotion.color} />
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Success / Error flash overlay */}
       {feedbackEffect === 'success' && (

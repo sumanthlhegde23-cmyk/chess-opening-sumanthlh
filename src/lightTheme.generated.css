@@ -211,6 +211,10 @@
   --tw-ring-color: rgb(var(--lm-amber-rgb) / 0.78) !important;
 }
 
+[data-color-mode="light"] [class~="ring-amber-300/90"] {
+  --tw-ring-color: rgb(var(--lm-amber-rgb) / 0.9) !important;
+}
+
 [data-color-mode="light"] [class~="focus:ring-amber-300"]:focus,
 [data-color-mode="light"] [class~="ring-amber-300"],
 [data-color-mode="light"] [class~="ring-amber-400"] {
@@ -509,6 +513,7 @@
 [data-color-mode="light"] [class~="bg-[#141916]"],
 [data-color-mode="light"] [class~="bg-[#15171e]"],
 [data-color-mode="light"] [class~="bg-[#151722]"],
+[data-color-mode="light"] [class~="bg-[#151822]"],
 [data-color-mode="light"] [class~="bg-[#15191a]"],
 [data-color-mode="light"] [class~="bg-[#16181d]"],
 [data-color-mode="light"] [class~="bg-[#161822]"],

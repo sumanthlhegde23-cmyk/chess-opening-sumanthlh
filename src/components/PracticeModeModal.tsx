@@ -72,6 +72,11 @@ import {
   validateChessFen,
 } from '../utils/screenshotAnalyzer';
 import {
+  DraggablePieceInfo,
+  isLegalPromotionMove,
+  useChessboardDrag,
+} from '../utils/boardDrag';
+import {
   PlatformType,
   getOpeningStatsForPosition,
 } from '../data/openingExplorerData';
@@ -275,6 +280,16 @@ export const PracticeModeModal: React.FC<PracticeModeModalProps> = ({
   const [screenshotError, setScreenshotError] = useState<string | null>(null);
   const [screenshotInfo, setScreenshotInfo] = useState<ScreenshotAnalysisResponse | null>(null);
 
+  // Drag-and-drop board refs & pawn promotion picker state
+  const practiceBoardRef = useRef<HTMLDivElement | null>(null);
+  const engineBoardRef = useRef<HTMLDivElement | null>(null);
+  const [pendingPromotion, setPendingPromotion] = useState<{
+    from: Square;
+    to: Square;
+    color: Color;
+    tab: PracticeTab;
+  } | null>(null);
+
   // Play Engine states
   const [playerColor, setPlayerColor] = useState<Color>('w');
   const [selectedEngineTimeControlId, setSelectedEngineTimeControlId] = useState('blitz-5-0');
@@ -416,6 +431,7 @@ export const PracticeModeModal: React.FC<PracticeModeModalProps> = ({
     setClassificationError(null);
     setScreenshotError(null);
     setScreenshotInfo(null);
+    setPendingPromotion(null);
     setIsCompletedGameReviewOpen(false);
     setCompletedGameReview(null);
     setIsPuzzleActive(false);
@@ -1044,6 +1060,361 @@ export const PracticeModeModal: React.FC<PracticeModeModalProps> = ({
   };
 
   // ----------------------------------------------------
+  // UNIFIED DRAG-AND-DROP & PAWN PROMOTION HANDLERS
+  // ----------------------------------------------------
+  const executePracticeMove = (
+    from: Square,
+    to: Square,
+    tabOverride?: PracticeTab,
+    promotionPiece?: PieceSymbol
+  ): boolean => {
+    const tab = tabOverride || activeTab;
+
+    // 1. PLAY AGAINST ENGINE
+    if (tab === 'play_engine') {
+      if (
+        !engineGameStarted ||
+        isEngineThinking ||
+        animatingEnginePiece !== null ||
+        isDrawPending ||
+        gameResult ||
+        currentTurn !== playerColor ||
+        !syncEngineClock()
+      ) {
+        return false;
+      }
+
+      if (!promotionPiece && isLegalPromotionMove(boardFen, from, to)) {
+        setPendingPromotion({ from, to, color: playerColor, tab: 'play_engine' });
+        setSelectedSquare(null);
+        return true;
+      }
+
+      try {
+        const chess = new Chess(boardFen);
+        const move = chess.move({
+          from,
+          to,
+          promotion: promotionPiece || 'q',
+        });
+        if (!move) return false;
+        if (!completeEngineClockMove(move.color)) return false;
+
+        setPendingPromotion(null);
+        setSelectedSquare(null);
+        setLastEngineMove(null);
+        if (move.captured) chessAudio.playCapture();
+        else chessAudio.playMove();
+
+        const fenAfterPlayer = chess.fen();
+        setBoardFen(fenAfterPlayer);
+        setEngineGameHistory((prev) => [...prev, { san: move.san, from: move.from, to: move.to }]);
+
+        if (chess.isGameOver()) {
+          if (chess.isCheckmate()) {
+            setGameResult('player');
+          } else {
+            setGameResult('draw');
+          }
+          return true;
+        }
+
+        setIsEngineThinking(true);
+        const thinkStartTime = Date.now();
+        const currentSession = engineSessionRef.current;
+        void executeEngineMoveWithAnimation(
+          fenAfterPlayer,
+          engineTimeControl,
+          currentSession,
+          thinkStartTime
+        );
+        return true;
+      } catch {
+        return false;
+      }
+    }
+
+    // 2. PUZZLES
+    if (tab === 'puzzles') {
+      if (isPuzzleInteractionLocked) return false;
+
+      if (!promotionPiece && isLegalPromotionMove(boardFen, from, to)) {
+        setPendingPromotion({ from, to, color: currentTurn, tab: 'puzzles' });
+        setSelectedSquare(null);
+        return true;
+      }
+
+      try {
+        const chess = new Chess(boardFen);
+        const move = chess.move({
+          from,
+          to,
+          promotion: promotionPiece || 'q',
+        });
+        if (!move) return false;
+
+        setPendingPromotion(null);
+        if (move.captured) chessAudio.playCapture();
+        else chessAudio.playMove();
+
+        const nextFen = chess.fen();
+        setBoardFen(nextFen);
+        setCustomFenInput(nextFen);
+        setPreviewFen(null);
+        setSelectedSquare(null);
+
+        if (onPuzzleMoveAttemptRef.current) {
+          onPuzzleMoveAttemptRef.current(move.san, nextFen, move.from as Square, move.to as Square);
+        }
+        return true;
+      } catch {
+        return false;
+      }
+    }
+
+    // 3. OPENING EXPLORER
+    if (tab === 'explorer') {
+      if (!promotionPiece && isLegalPromotionMove(boardFen, from, to)) {
+        setPendingPromotion({ from, to, color: currentTurn, tab: 'explorer' });
+        setSelectedSquare(null);
+        return true;
+      }
+
+      try {
+        const chess = new Chess(boardFen);
+        const move = chess.move({
+          from,
+          to,
+          promotion: promotionPiece || 'q',
+        });
+        if (!move) return false;
+
+        setPendingPromotion(null);
+        if (move.captured) chessAudio.playCapture();
+        else chessAudio.playMove();
+
+        const newFen = chess.fen();
+        setBoardFen(newFen);
+        setExplorerMoveHistory((prev) => [...prev, move.san]);
+        setExplorerFenHistory((prev) => [...prev, newFen]);
+        setSelectedSquare(null);
+        return true;
+      } catch {
+        return false;
+      }
+    }
+
+    // 4. BOARD EDITOR / ANALYSIS BOARD
+    if (tab === 'editor') {
+      setAnalysisError(null);
+      if (previewFen) {
+        setPreviewFen(null);
+        setActiveExplanationIndex(null);
+      }
+
+      if (isAnalysisMode) {
+        if (!promotionPiece && isLegalPromotionMove(boardFen, from, to)) {
+          setPendingPromotion({ from, to, color: currentTurn, tab: 'editor' });
+          setSelectedSquare(null);
+          return true;
+        }
+
+        try {
+          const chess = new Chess(boardFen);
+          const move = chess.move({
+            from,
+            to,
+            promotion: promotionPiece || 'q',
+          });
+          if (!move) return false;
+
+          setPendingPromotion(null);
+          if (move.captured) chessAudio.playCapture();
+          else chessAudio.playMove();
+
+          const nextFen = chess.fen();
+          setBoardFen(nextFen);
+          setCustomFenInput(nextFen);
+          setSelectedSquare(null);
+          setPreviewFen(null);
+          setActiveExplanationIndex(null);
+          setAnalysisMoveHistory((prev) => [...prev, move.san]);
+          setAnalysisFenHistory((prev) => [...prev, nextFen]);
+
+          setIsAnalyzing(true);
+          analyzePositionStockfish18(nextFen)
+            .then((res) => setEngineAnalysis(res))
+            .catch(() => {})
+            .finally(() => setIsAnalyzing(false));
+          return true;
+        } catch {
+          return false;
+        }
+      }
+
+      // Standard Board Editor (setup mode): try legal chess.js move first, then free custom drag
+      if (selectedTool !== 'move') return false;
+
+      if (!promotionPiece && isLegalPromotionMove(boardFen, from, to)) {
+        setPendingPromotion({ from, to, color: currentTurn, tab: 'editor' });
+        setSelectedSquare(null);
+        return true;
+      }
+
+      try {
+        const chess = new Chess(boardFen);
+        const move = chess.move({
+          from,
+          to,
+          promotion: promotionPiece || 'q',
+        });
+        if (move) {
+          setPendingPromotion(null);
+          if (move.captured) chessAudio.playCapture();
+          else chessAudio.playMove();
+
+          const newFen = chess.fen();
+          setBoardFen(newFen);
+          setCustomFenInput(newFen);
+          setSelectedSquare(null);
+          setEngineAnalysis(null);
+          return true;
+        }
+      } catch {
+        // Custom board arrangement fallback below
+      }
+
+      const matrix = fenToMatrix(boardFen);
+      const fromFile = from.charCodeAt(0) - 97;
+      const fromRank = 8 - parseInt(from[1], 10);
+      const toFile = to.charCodeAt(0) - 97;
+      const toRank = 8 - parseInt(to[1], 10);
+      const pieceToMove = matrix[fromRank]?.[fromFile];
+      const targetPiece = matrix[toRank]?.[toFile];
+
+      if (!pieceToMove) return false;
+      if (targetPiece && targetPiece.color === pieceToMove.color) {
+        return false;
+      }
+
+      matrix[fromRank][fromFile] = null;
+      matrix[toRank][toFile] = pieceToMove;
+
+      if (targetPiece) chessAudio.playCapture();
+      else chessAudio.playMove();
+
+      const nextTurn: Color = currentTurn === 'w' ? 'b' : 'w';
+      const newFen = matrixToFen(matrix, nextTurn);
+      setBoardFen(newFen);
+      setCustomFenInput(newFen);
+      setSelectedSquare(null);
+      setEngineAnalysis(null);
+      return true;
+    }
+
+    return false;
+  };
+
+  const canDragPracticePiece = (_square: Square, piece: DraggablePieceInfo): boolean => {
+    if (pendingPromotion) return false;
+    if (activeTab === 'editor') {
+      if (isAnalysisMode) {
+        return piece.color === currentTurn;
+      }
+      return selectedTool === 'move';
+    }
+    if (activeTab === 'explorer') {
+      return piece.color === currentTurn;
+    }
+    if (activeTab === 'puzzles') {
+      return !isPuzzleInteractionLocked && piece.color === currentTurn;
+    }
+    if (activeTab === 'play_engine') {
+      return (
+        engineGameStarted &&
+        !isEngineThinking &&
+        animatingEnginePiece === null &&
+        !isDrawPending &&
+        !gameResult &&
+        currentTurn === playerColor &&
+        piece.color === playerColor
+      );
+    }
+    return false;
+  };
+
+  const practiceDrag = useChessboardDrag({
+    boardRef: practiceBoardRef,
+    flipped: isFlipped,
+    enabled:
+      isOpen &&
+      !isEngineBoardFullscreen &&
+      !isCompletedGameReviewOpen &&
+      activeTab !== 'home' &&
+      !pendingPromotion,
+    resetKey: `${activeTab}|${boardFen}|${isAnalysisMode}|${selectedTool}`,
+    canDragPiece: canDragPracticePiece,
+    onDragStartSelect: (sq) => {
+      if (previewFen) {
+        setPreviewFen(null);
+        setActiveExplanationIndex(null);
+      }
+      setSelectedSquare(sq);
+    },
+    onDropMove: (from, to) => executePracticeMove(from, to),
+  });
+
+  const engineDrag = useChessboardDrag({
+    boardRef: engineBoardRef,
+    flipped: isFlipped,
+    enabled: isOpen && isEngineBoardFullscreen && !gameResult && !pendingPromotion,
+    resetKey: `engine|${boardFen}|${gameResult || ''}`,
+    canDragPiece: canDragPracticePiece,
+    onDragStartSelect: (sq) => setSelectedSquare(sq),
+    onDropMove: (from, to) => executePracticeMove(from, to, 'play_engine'),
+  });
+
+  const renderPromotionPicker = () => {
+    if (!pendingPromotion) return null;
+    const options: PieceSymbol[] = ['q', 'r', 'b', 'n'];
+    return (
+      <div
+        className="absolute inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-[2px] p-4"
+        onClick={() => setPendingPromotion(null)}
+      >
+        <div
+          className="rounded-xl border border-amber-400/50 bg-[#151822] p-3 shadow-2xl space-y-2"
+          onClick={(e) => e.stopPropagation()}
+        >
+          <div className="text-center text-xs font-bold uppercase tracking-wider text-amber-300">
+            Choose Promotion
+          </div>
+          <div className="grid grid-cols-4 gap-2">
+            {options.map((promo) => (
+              <button
+                key={promo}
+                type="button"
+                onClick={() =>
+                  executePracticeMove(
+                    pendingPromotion.from,
+                    pendingPromotion.to,
+                    pendingPromotion.tab,
+                    promo
+                  )
+                }
+                className="h-14 w-14 rounded-lg border border-zinc-700 bg-zinc-900/90 p-1.5 hover:border-amber-400 hover:bg-amber-500/20 transition-colors cursor-pointer"
+                title={`Promote to ${promo.toUpperCase()}`}
+              >
+                <ChessPiece type={promo} color={pendingPromotion.color} />
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+    );
+  };
+
+  // ----------------------------------------------------
   // CLEAR ALL & RESET HANDLERS
   // ----------------------------------------------------
   const handleClearBoard = () => {
@@ -1565,6 +1936,7 @@ export const PracticeModeModal: React.FC<PracticeModeModalProps> = ({
     setClassificationError(null);
     setScreenshotError(null);
     setScreenshotInfo(null);
+    setPendingPromotion(null);
     setIsCompletedGameReviewOpen(false);
     setCompletedGameReview(null);
     setReviewPlyIndex(0);
@@ -1758,6 +2130,7 @@ export const PracticeModeModal: React.FC<PracticeModeModalProps> = ({
     setClassificationError(null);
     setScreenshotError(null);
     setScreenshotInfo(null);
+    setPendingPromotion(null);
     setIsCompletedGameReviewOpen(false);
     setCompletedGameReview(null);
     setReviewPlyIndex(0);
@@ -2322,7 +2695,8 @@ export const PracticeModeModal: React.FC<PracticeModeModalProps> = ({
 
               {/* The Fully Playable Chessboard */}
               <div
-                className="relative aspect-square w-full select-none overflow-hidden rounded-xl border-4 border-zinc-800/90 shadow-2xl shrink-0"
+                ref={practiceBoardRef}
+                className="relative aspect-square w-full select-none touch-none overflow-hidden rounded-xl border-4 border-zinc-800/90 shadow-2xl shrink-0"
               >
               <div className="grid grid-cols-8 grid-rows-8 w-full h-full">
                 {(isFlipped ? [7, 6, 5, 4, 3, 2, 1, 0] : [0, 1, 2, 3, 4, 5, 6, 7]).map((r) =>
@@ -2336,6 +2710,11 @@ export const PracticeModeModal: React.FC<PracticeModeModalProps> = ({
 
                     const isSelected = selectedSquare === square;
                     const isLegalDest = legalDestinations.includes(square);
+                    const isBeingDragged = practiceDrag.dragState?.from === square;
+                    const isDragHover =
+                      practiceDrag.dragState &&
+                      !practiceDrag.dragState.isReturning &&
+                      practiceDrag.dragState.hoverSquare === square;
                     const isBestMoveSq =
                       engineAnalysis &&
                       (engineAnalysis.bestMoveFrom === square || engineAnalysis.bestMoveTo === square);
@@ -2379,7 +2758,13 @@ export const PracticeModeModal: React.FC<PracticeModeModalProps> = ({
                     return (
                       <div
                         key={square}
+                        onPointerDown={(e) => {
+                          if (piece && !isPieceHiddenForAnimation) {
+                            practiceDrag.handlePiecePointerDown(e, square, piece);
+                          }
+                        }}
                         onClick={() => {
+                          if (practiceDrag.shouldSuppressClick()) return;
                           if (activeTab === 'editor') handleSquareClickEditor(square);
                           else if (activeTab === 'explorer') handleSquareClickExplorer(square);
                           else if (activeTab === 'play_engine') handleSquareClickPlayEngine(square);
@@ -2387,6 +2772,8 @@ export const PracticeModeModal: React.FC<PracticeModeModalProps> = ({
                         }}
                         className={`relative flex items-center justify-center cursor-pointer transition-colors ${squareColorClass} ${
                           isSelected ? 'ring-4 ring-amber-400 ring-inset z-10' : ''
+                        } ${
+                          isDragHover ? 'ring-3 ring-amber-300/90 ring-inset z-10' : ''
                         } ${
                           isBestMoveFrom ? 'ring-2 ring-cyan-400 ring-inset bg-cyan-500/25' : ''
                         } ${
@@ -2403,7 +2790,11 @@ export const PracticeModeModal: React.FC<PracticeModeModalProps> = ({
                       >
                         {/* Piece Display */}
                         {piece && !isPieceHiddenForAnimation && (
-                          <div className="w-full h-full p-0.5">
+                          <div
+                            className={`w-full h-full p-0.5 pointer-events-none transition-opacity ${
+                              isBeingDragged ? 'opacity-20 scale-90' : ''
+                            }`}
+                          >
                             <ChessPiece type={piece.type} color={piece.color} />
                           </div>
                         )}
@@ -2539,6 +2930,29 @@ export const PracticeModeModal: React.FC<PracticeModeModalProps> = ({
 
               {/* Moving Engine Piece Animation Layer */}
               {renderAnimatingPiece()}
+
+              {/* Chess.com-style Floating Dragged Piece Layer */}
+              {practiceDrag.dragState && (
+                <div
+                  ref={practiceDrag.floatingRef}
+                  data-testid="practice-floating-drag-piece"
+                  aria-hidden="true"
+                  style={{
+                    width: `${practiceDrag.dragState.squareSize}px`,
+                    height: `${practiceDrag.dragState.squareSize}px`,
+                    willChange: 'transform',
+                  }}
+                  className="pointer-events-none absolute left-0 top-0 z-50 flex items-center justify-center p-0.5 drop-shadow-[0_14px_20px_rgba(0,0,0,0.55)]"
+                >
+                  <ChessPiece
+                    type={practiceDrag.dragState.piece.type}
+                    color={practiceDrag.dragState.piece.color}
+                  />
+                </div>
+              )}
+
+              {/* Pawn Promotion Picker */}
+              {renderPromotionPicker()}
 
             </div>
 
@@ -4181,7 +4595,8 @@ export const PracticeModeModal: React.FC<PracticeModeModalProps> = ({
 
                     {/* Dedicated Chessboard */}
                     <div
-                      className="relative aspect-square w-full select-none overflow-hidden rounded-2xl border-4 border-zinc-800/90 shadow-2xl max-w-[min(100%,calc(100dvh-17rem),460px)] shrink-0"
+                      ref={engineBoardRef}
+                      className="relative aspect-square w-full select-none touch-none overflow-hidden rounded-2xl border-4 border-zinc-800/90 shadow-2xl max-w-[min(100%,calc(100dvh-17rem),460px)] shrink-0"
                       style={{
                         borderColor: 'var(--border-color)',
                       }}
@@ -4197,6 +4612,11 @@ export const PracticeModeModal: React.FC<PracticeModeModalProps> = ({
                             const squareColorClass = isLight ? currentTheme.lightSquare : currentTheme.darkSquare;
                             const isSelected = selectedSquare === square;
                             const isLegalDest = legalDestinations.includes(square);
+                            const isBeingDragged = engineDrag.dragState?.from === square;
+                            const isDragHover =
+                              engineDrag.dragState &&
+                              !engineDrag.dragState.isReturning &&
+                              engineDrag.dragState.hoverSquare === square;
                             const isEngineMoveFrom = lastEngineMove?.from === square;
                             const isEngineMoveTo = lastEngineMove?.to === square;
                             const isCheckedKing = checkedKingSquare === square;
@@ -4207,9 +4627,19 @@ export const PracticeModeModal: React.FC<PracticeModeModalProps> = ({
                             return (
                               <div
                                 key={square}
-                                onClick={() => handleSquareClickPlayEngine(square)}
+                                onPointerDown={(e) => {
+                                  if (piece && !isPieceHiddenForAnimation) {
+                                    engineDrag.handlePiecePointerDown(e, square, piece);
+                                  }
+                                }}
+                                onClick={() => {
+                                  if (engineDrag.shouldSuppressClick()) return;
+                                  handleSquareClickPlayEngine(square);
+                                }}
                                 className={`relative flex items-center justify-center cursor-pointer transition-colors ${squareColorClass} ${
                                   isSelected ? 'ring-4 ring-amber-400 ring-inset z-10' : ''
+                                } ${
+                                  isDragHover ? 'ring-3 ring-amber-300/90 ring-inset z-10' : ''
                                 } ${
                                   isEngineMoveFrom ? 'engine-move-origin' : ''
                                 } ${
@@ -4219,7 +4649,11 @@ export const PracticeModeModal: React.FC<PracticeModeModalProps> = ({
                                 }`}
                               >
                                 {piece && !isPieceHiddenForAnimation && (
-                                  <div className="w-full h-full p-0.5 pointer-events-none">
+                                  <div
+                                    className={`w-full h-full p-0.5 pointer-events-none transition-opacity ${
+                                      isBeingDragged ? 'opacity-20 scale-90' : ''
+                                    }`}
+                                  >
                                     <ChessPiece type={piece.type} color={piece.color} />
                                   </div>
                                 )}
@@ -4272,6 +4706,29 @@ export const PracticeModeModal: React.FC<PracticeModeModalProps> = ({
 
                       {/* Moving Engine Piece Animation Layer */}
                       {renderAnimatingPiece()}
+
+                      {/* Chess.com-style Floating Dragged Piece Layer */}
+                      {engineDrag.dragState && (
+                        <div
+                          ref={engineDrag.floatingRef}
+                          data-testid="engine-floating-drag-piece"
+                          aria-hidden="true"
+                          style={{
+                            width: `${engineDrag.dragState.squareSize}px`,
+                            height: `${engineDrag.dragState.squareSize}px`,
+                            willChange: 'transform',
+                          }}
+                          className="pointer-events-none absolute left-0 top-0 z-50 flex items-center justify-center p-0.5 drop-shadow-[0_14px_20px_rgba(0,0,0,0.55)]"
+                        >
+                          <ChessPiece
+                            type={engineDrag.dragState.piece.type}
+                            color={engineDrag.dragState.piece.color}
+                          />
+                        </div>
+                      )}
+
+                      {/* Pawn Promotion Picker */}
+                      {renderPromotionPicker()}
                     </div>
 
                     {/* Player Bar */}
