@@ -545,6 +545,35 @@ export function summarizeUserClassifications(
 }
 
 /**
+ * Summarizes classifications strictly for a single colour ('w' or 'b').
+ * Used by local two-player modes (Solo Chess) so Player 1 and Player 2 each get
+ * independent, non-combined statistics from the exact same classified move list.
+ */
+export function summarizeClassificationsByColor(
+  classifiedMoves: ClassifiedMoveResult[],
+  color: Color
+): MoveClassificationSummary {
+  const counts: Record<MoveClassification, number> = {
+    brilliant: 0,
+    great: 0,
+    best: 0,
+    good: 0,
+    inaccuracy: 0,
+    mistake: 0,
+    blunder: 0,
+  };
+
+  let totalUserMoves = 0;
+  for (const move of classifiedMoves) {
+    if (move.color !== color) continue;
+    counts[move.classification] += 1;
+    totalUserMoves += 1;
+  }
+
+  return { counts, totalUserMoves };
+}
+
+/**
  * Shared game/puzzle move analysis pipeline.
  * Reuses cached FEN evaluations across adjacent plies so a N-move game only runs N+1 evaluations.
  * Yields between moves so the UI stays responsive and reports progress.

@@ -38,6 +38,7 @@ import {
   Flag,
   Clock3,
   User,
+  Users,
   Home,
   Camera,
   Loader2,
@@ -85,6 +86,7 @@ import {
   IdentifiedOpening,
 } from '../utils/openingIdentifier';
 import { OpeningPuzzlesSection } from './OpeningPuzzlesSection';
+import { SoloChessSection } from './SoloChessSection';
 import { TimeControlPicker } from './TimeControlPicker';
 import { formatClock, getTimeControl, TIME_CONTROLS, TimeControl } from '../types/timeControl';
 
@@ -99,7 +101,7 @@ interface PracticeModeModalProps {
   initialVariationId?: string;
 }
 
-type PracticeTab = 'home' | 'editor' | 'explorer' | 'play_engine' | 'puzzles';
+type PracticeTab = 'home' | 'editor' | 'explorer' | 'play_engine' | 'puzzles' | 'solo';
 type EngineSetupStep = 'entry' | 'time' | 'level';
 type EngineGameMove = { san: string; from: string; to: string };
 type PuzzleMoveFeedback = { from: Square; to: Square; result: 'correct' | 'wrong' };
@@ -2664,12 +2666,41 @@ export const PracticeModeModal: React.FC<PracticeModeModalProps> = ({
                     <ChevronRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
                   </div>
                 </button>
+
+                {/* 5. Solo Chess (Local Two-Player Mode) */}
+                <button
+                  type="button"
+                  id="practice-home-card-solo-chess"
+                  onClick={() => handleTabChange('solo')}
+                  className="group relative flex flex-col justify-between rounded-2xl border border-rose-500/30 bg-gradient-to-br from-[#231420] via-[#191422] to-[#12121b] p-5 text-left transition-all hover:-translate-y-1 hover:border-rose-400/70 hover:shadow-xl hover:shadow-rose-500/10 cursor-pointer sm:col-span-2"
+                >
+                  <div>
+                    <div className="flex items-center justify-between mb-3">
+                      <div className="flex h-12 w-12 items-center justify-center rounded-xl border border-rose-400/40 bg-rose-500/15 text-rose-400 group-hover:scale-105 transition-transform shadow-md shadow-rose-950/30">
+                        <Users className="h-6 w-6" />
+                      </div>
+                      <span className="rounded-full border border-rose-500/30 bg-rose-500/10 px-2.5 py-0.5 text-[10px] font-bold text-rose-300 uppercase tracking-wider">
+                        Local 2-Player • Rotational Board
+                      </span>
+                    </div>
+                    <h4 className="text-lg font-black text-white group-hover:text-rose-300 transition-colors">
+                      Solo Chess
+                    </h4>
+                    <p className="mt-1.5 text-xs leading-relaxed text-zinc-400">
+                      Play local two-player chess on the same device with optional automatic 180° board rotation after every move, draw offers, resignations, and separate post-game move analysis for both players.
+                    </p>
+                  </div>
+                  <div className="mt-4 flex items-center gap-1.5 text-xs font-bold text-rose-400">
+                    <span>Play Solo Chess</span>
+                    <ChevronRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
+                  </div>
+                </button>
               </div>
             </div>
           ) : (
           <>
           {/* Top Board & Status Layout (Used for Board Editor & Opening Explorer) */}
-          <div className={`flex flex-col items-center justify-center gap-5 ${activeTab === 'play_engine' || (activeTab === 'puzzles' && !isPuzzleActive) ? 'hidden' : 'lg:flex-row lg:items-start'}`}>
+          <div className={`flex flex-col items-center justify-center gap-5 ${activeTab === 'play_engine' || activeTab === 'solo' || (activeTab === 'puzzles' && !isPuzzleActive) ? 'hidden' : 'lg:flex-row lg:items-start'}`}>
             {/* Left Column: Board + Dedicated Bottom-of-Board FEN Bar */}
             <div className="flex flex-col items-center gap-2.5 w-full max-w-[380px] sm:max-w-[420px]">
               {previewFen && (
@@ -3197,7 +3228,7 @@ export const PracticeModeModal: React.FC<PracticeModeModalProps> = ({
           <div className={`space-y-4 ${activeTab === 'play_engine' ? '' : 'border-t border-zinc-800 pt-2'}`}>
             {/* Main Tabs Selection (5 Modes including Practice Home) */}
             {activeTab !== 'home' && activeTab !== 'play_engine' && !(activeTab === 'puzzles' && isPuzzleActive) && (
-              <div className="grid grid-cols-2 sm:grid-cols-5 gap-1 p-1 rounded-xl bg-[#10121a] border border-zinc-800/80 max-w-3xl mx-auto">
+              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-1 p-1 rounded-xl bg-[#10121a] border border-zinc-800/80 max-w-4xl mx-auto">
               <button
                 id="tab-btn-practice-home"
                 type="button"
@@ -3262,6 +3293,20 @@ export const PracticeModeModal: React.FC<PracticeModeModalProps> = ({
               >
                 <Sliders className="w-3.5 h-3.5" />
                 <span>Editor</span>
+              </button>
+
+              <button
+                id="tab-btn-solo-chess"
+                type="button"
+                onClick={() => handleTabChange('solo')}
+                className={`py-2 px-2.5 rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
+                  activeTab === 'solo'
+                    ? 'bg-gradient-to-r from-rose-500 to-pink-600 text-white shadow-md font-black'
+                    : 'text-zinc-400 hover:text-zinc-200 hover:bg-[#181a24]'
+                }`}
+              >
+                <Users className="w-3.5 h-3.5" />
+                <span>Solo Chess</span>
               </button>
               </div>
             )}
@@ -4945,6 +4990,19 @@ export const PracticeModeModal: React.FC<PracticeModeModalProps> = ({
                 onOpenChatAiWithFen={onOpenChatAiWithFen}
                 onPreviewFenChange={(fen) => setPreviewFen(fen)}
                 onPuzzleSolved={onPracticeActivity}
+              />
+            )}
+
+            {/* OPTION 5: SOLO CHESS (LOCAL TWO-PLAYER MODE) */}
+            {activeTab === 'solo' && (
+              <SoloChessSection
+                boardTheme={boardTheme}
+                onGoToAppHome={() => {
+                  handleReturnToPracticeHome();
+                  onClose();
+                }}
+                onReturnToPracticeHome={handleReturnToPracticeHome}
+                onGameCompleted={onPracticeActivity}
               />
             )}
           </div>

@@ -68,6 +68,7 @@
 [data-color-mode="light"] [class~="from-[#182a20]"],
 [data-color-mode="light"] [class~="from-[#1a1526]"],
 [data-color-mode="light"] [class~="from-[#1a1824]"],
+[data-color-mode="light"] [class~="from-[#1a1d2b]"],
 [data-color-mode="light"] [class~="from-[#1b1c24]"],
 [data-color-mode="light"] [class~="from-[#1b1c26]"],
 [data-color-mode="light"] [class~="from-[#1b1f2b]"],
@@ -77,6 +78,7 @@
 [data-color-mode="light"] [class~="from-[#1d222a]"],
 [data-color-mode="light"] [class~="from-[#1f2430]"],
 [data-color-mode="light"] [class~="from-[#221f15]"],
+[data-color-mode="light"] [class~="from-[#231420]"],
 [data-color-mode="light"] [class~="from-[#241e17]"],
 [data-color-mode="light"] [class~="from-[#241f17]"],
 [data-color-mode="light"] [class~="from-[#251f18]"],
@@ -111,9 +113,11 @@
 [data-color-mode="light"] [class~="to-[#0f1414]"],
 [data-color-mode="light"] [class~="to-[#10121a]"],
 [data-color-mode="light"] [class~="to-[#101724]"],
+[data-color-mode="light"] [class~="to-[#11131c]"],
 [data-color-mode="light"] [class~="to-[#111713]"],
 [data-color-mode="light"] [class~="to-[#111c25]"],
 [data-color-mode="light"] [class~="to-[#120f1a]"],
+[data-color-mode="light"] [class~="to-[#12121b]"],
 [data-color-mode="light"] [class~="to-[#121319]"],
 [data-color-mode="light"] [class~="to-[#12131a]"],
 [data-color-mode="light"] [class~="to-[#12131c]"],
@@ -181,6 +185,7 @@
 [data-color-mode="light"] [class~="via-[#161822]"],
 [data-color-mode="light"] [class~="via-[#161922]"],
 [data-color-mode="light"] [class~="via-[#171a22]"],
+[data-color-mode="light"] [class~="via-[#191422]"],
 [data-color-mode="light"] [class~="via-[#1a1815]"],
 [data-color-mode="light"] [class~="via-[#1c1a16]"],
 [data-color-mode="light"] [class~="via-[#1d1014]"],
@@ -620,6 +625,7 @@
   border-color: rgb(var(--lm-amber-rgb) / 0.78) !important;
 }
 
+[data-color-mode="light"] [class~="border-amber-400/70"],
 [data-color-mode="light"] [class~="border-amber-400/80"],
 [data-color-mode="light"] [class~="border-amber-400/90"],
 [data-color-mode="light"] [class~="border-amber-500/70"],
@@ -657,6 +663,10 @@
 [data-color-mode="light"] [class~="border-cyan-400/30"],
 [data-color-mode="light"] [class~="border-cyan-500/30"] {
   border-color: rgb(var(--lm-cyan-rgb) / 0.39) !important;
+}
+
+[data-color-mode="light"] [class~="border-cyan-500/35"] {
+  border-color: rgb(var(--lm-cyan-rgb) / 0.45) !important;
 }
 
 [data-color-mode="light"] [class~="border-cyan-400/40"],
@@ -787,6 +797,7 @@
   border-color: rgb(var(--lm-rose-rgb) / 0.45) !important;
 }
 
+[data-color-mode="light"] [class~="border-rose-400/40"],
 [data-color-mode="light"] [class~="border-rose-500/40"],
 [data-color-mode="light"] [class~="hover:border-rose-500/40"]:hover {
   border-color: rgb(var(--lm-rose-rgb) / 0.52) !important;
@@ -802,7 +813,8 @@
   border-color: rgb(var(--lm-rose-rgb) / 0.78) !important;
 }
 
-[data-color-mode="light"] [class~="border-rose-800/80"] {
+[data-color-mode="light"] [class~="border-rose-800/80"],
+[data-color-mode="light"] [class~="hover:border-rose-400/70"]:hover {
   border-color: rgb(var(--lm-rose-rgb) / 0.9) !important;
 }
 
@@ -963,6 +975,7 @@
   color: var(--lm-red) !important;
 }
 
+[data-color-mode="light"] .group:hover [class~="group-hover:text-rose-300"],
 [data-color-mode="light"] [class~="hover:text-rose-300"]:hover,
 [data-color-mode="light"] [class~="hover:text-rose-400"]:hover,
 [data-color-mode="light"] [class~="text-rose-100/80"],
@@ -1036,6 +1049,7 @@
 [data-color-mode="light"] [class~="text-white"][class~="from-emerald-500"],
 [data-color-mode="light"] [class~="text-white"][class~="from-emerald-600"],
 [data-color-mode="light"] [class~="text-white"][class~="from-purple-500"],
+[data-color-mode="light"] [class~="text-white"][class~="from-rose-500"],
 [data-color-mode="light"] [class~="text-white"][class~="from-sky-600"] {
   color: #ffffff !important;
 }
