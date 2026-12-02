@@ -670,6 +670,75 @@ class ChessAudio {
       });
     } catch {}
   }
+
+  public playVictoryFanfare() {
+    if (!this.soundEnabled) return;
+    this.init();
+    if (!this.ctx) return;
+
+    try {
+      const notes = [523.25, 659.25, 783.99, 1046.5]; // C5 E5 G5 C6
+      notes.forEach((freq, idx) => {
+        const t = this.ctx!.currentTime + idx * 0.085;
+        const osc = this.ctx!.createOscillator();
+        const gain = this.ctx!.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(freq, t);
+        gain.gain.setValueAtTime(0.2, t);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.32);
+        osc.connect(gain);
+        gain.connect(this.ctx!.destination);
+        osc.start(t);
+        osc.stop(t + 0.34);
+      });
+    } catch {}
+  }
+
+  public playEncouragementChime() {
+    if (!this.soundEnabled) return;
+    this.init();
+    if (!this.ctx) return;
+
+    try {
+      const notes = [392.0, 440.0]; // G4 -> A4 gentle warm cadence
+      notes.forEach((freq, idx) => {
+        const t = this.ctx!.currentTime + idx * 0.12;
+        const osc = this.ctx!.createOscillator();
+        const gain = this.ctx!.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, t);
+        gain.gain.setValueAtTime(0.14, t);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.28);
+        osc.connect(gain);
+        gain.connect(this.ctx!.destination);
+        osc.start(t);
+        osc.stop(t + 0.3);
+      });
+    } catch {}
+  }
+
+  public playPuzzleSolvedChime() {
+    if (!this.soundEnabled) return;
+    this.init();
+    if (!this.ctx) return;
+
+    try {
+      const notes = [587.33, 739.99, 880.0, 1174.66]; // D5 F#5 A5 D6 sparkling chime
+      notes.forEach((freq, idx) => {
+        const t = this.ctx!.currentTime + idx * 0.065;
+        const osc = this.ctx!.createOscillator();
+        const gain = this.ctx!.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, t);
+        gain.gain.setValueAtTime(0.16, t);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.24);
+        osc.connect(gain);
+        gain.connect(this.ctx!.destination);
+        osc.start(t);
+        osc.stop(t + 0.26);
+      });
+    } catch {}
+  }
 }
 
 export const chessAudio = new ChessAudio();

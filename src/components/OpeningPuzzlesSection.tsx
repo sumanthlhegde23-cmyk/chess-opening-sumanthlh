@@ -51,6 +51,7 @@ import {
   MoveClassificationBadge,
   MoveClassificationSummaryTable,
 } from './MoveClassificationSummaryTable';
+import { CelebrationOverlay } from './CelebrationOverlay';
 
 export interface PlayedMoveItem {
   san: string;
@@ -88,6 +89,8 @@ interface OpeningPuzzlesSectionProps {
   onOpenChatAiWithFen?: (fen: string) => void;
   onPreviewFenChange?: (fen: string | null) => void;
   onPuzzleSolved?: () => void;
+  username?: string;
+  boardTheme?: string;
 }
 
 export const OpeningPuzzlesSection: React.FC<OpeningPuzzlesSectionProps> = ({
@@ -103,6 +106,8 @@ export const OpeningPuzzlesSection: React.FC<OpeningPuzzlesSectionProps> = ({
   onOpenChatAiWithFen,
   onPreviewFenChange,
   onPuzzleSolved,
+  username,
+  boardTheme = 'maple',
 }) => {
   // Selected Opening & Variation
   const [selectedOpeningId, setSelectedOpeningId] = useState<string>(
@@ -150,6 +155,12 @@ export const OpeningPuzzlesSection: React.FC<OpeningPuzzlesSectionProps> = ({
   } | null>(null);
   const [puzzleClassificationError, setPuzzleClassificationError] = useState<string | null>(null);
   const puzzleClassificationAbortRef = useRef<AbortController | null>(null);
+  const [solvedCelebrationData, setSolvedCelebrationData] = useState<{
+    finalFen: string;
+    lastMove: { from: string; to: string } | null;
+    movesCount: number;
+  } | null>(null);
+  const puzzleAnalysisRef = useRef<HTMLDivElement | null>(null);
 
   // Current opening and variation objects
   const currentOpening = useMemo(() => {
@@ -338,6 +349,7 @@ export const OpeningPuzzlesSection: React.FC<OpeningPuzzlesSectionProps> = ({
       setIsClassifyingPuzzle(false);
       setPuzzleClassificationProgress(null);
       setPuzzleClassificationError(null);
+      setSolvedCelebrationData(null);
       onPuzzleMoveFeedback?.(null);
       onPuzzleInteractionLockChange?.(false);
       onPreviewFenChange?.(null);
@@ -464,6 +476,11 @@ export const OpeningPuzzlesSection: React.FC<OpeningPuzzlesSectionProps> = ({
           setSolvedList((prev) => (prev.includes(puzzleNumber) ? prev : [...prev, puzzleNumber]));
           onPuzzleSolved?.();
           chessAudio.playCheck();
+          setSolvedCelebrationData({
+            finalFen: nextFen,
+            lastMove: from && to ? { from, to } : null,
+            movesCount: updatedMoves.filter((mv) => mv.isUserMove).length,
+          });
           void runPuzzleMoveClassification(updatedMoves);
         } else {
           // Opponent has a reply move in the sequence
@@ -518,6 +535,11 @@ export const OpeningPuzzlesSection: React.FC<OpeningPuzzlesSectionProps> = ({
                   setSolvedList((prev) => (prev.includes(puzzleNumber) ? prev : [...prev, puzzleNumber]));
                   onPuzzleSolved?.();
                   chessAudio.playCheck();
+                  setSolvedCelebrationData({
+                    finalFen: oppFen,
+                    lastMove: { from: m.from, to: m.to },
+                    movesCount: movesWithReply.filter((mv) => mv.isUserMove).length,
+                  });
                   void runPuzzleMoveClassification(movesWithReply);
                 } else {
                   setPuzzleStatus('playing');
@@ -1118,7 +1140,7 @@ export const OpeningPuzzlesSection: React.FC<OpeningPuzzlesSectionProps> = ({
       </div>
 
       {/* MOVE-BY-MOVE ANALYSIS & GRANDMASTER EXPLANATION SECTION */}
-      <div className="p-3.5 rounded-xl bg-[#11131c] border border-zinc-800 space-y-3">
+      <div ref={puzzleAnalysisRef} className="p-3.5 rounded-xl bg-[#11131c] border border-zinc-800 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-800 pb-2.5">
           <div className="flex items-center gap-2">
             <Cpu className="w-4 h-4 text-cyan-400" />
@@ -1453,6 +1475,64 @@ export const OpeningPuzzlesSection: React.FC<OpeningPuzzlesSectionProps> = ({
           </div>
         </div>
       </div>
+
+      {/* Tactical Puzzle Completion Celebration Overlay */}
+      <CelebrationOverlay
+        isOpen={Boolean(solvedCelebrationData) && puzzleStatus === 'solved'}
+        type="puzzle_solved"
+        userName={username}
+        puzzleNumber={puzzleNumber}
+        puzzleMotif={currentPuzzle.varietyName}
+        finalFen={solvedCelebrationData?.finalFen}
+        lastMove={solvedCelebrationData?.lastMove ?? null}
+        flipped={currentPuzzle.sideToPlay === 'black'}
+        boardTheme={boardTheme}
+        stats={
+          solvedCelebrationData
+            ? [
+                { label: 'Moves Played', value: `${solvedCelebrationData.movesCount}` },
+                { label: 'Solved Total', value: `${solvedList.length} / 200` },
+              ]
+            : []
+        }
+        onClose={() => setSolvedCelebrationData(null)}
+        actions={[
+          {
+            id: 'btn-puzzle-celebration-next',
+            label: puzzleNumber < 200 ? 'Next Puzzle' : 'Random Puzzle',
+            onClick: () => {
+              setSolvedCelebrationData(null);
+              loadPuzzle(puzzleNumber < 200 ? puzzleNumber + 1 : Math.floor(Math.random() * 200) + 1, true);
+            },
+            variant: 'primary',
+            icon: <ChevronRight className="h-4 w-4" />,
+          },
+          {
+            id: 'btn-puzzle-celebration-analyze',
+            label: 'Analyze Puzzle',
+            onClick: () => {
+              setSolvedCelebrationData(null);
+              void runStockfishAnalysis(currentFen, playedMoves);
+              setTimeout(() => {
+                puzzleAnalysisRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+              }, 80);
+            },
+            variant: 'accent',
+            icon: <Cpu className="h-4 w-4" />,
+          },
+          {
+            id: 'btn-puzzle-celebration-back',
+            label: 'Back to Puzzles',
+            onClick: () => {
+              setSolvedCelebrationData(null);
+              setIsPuzzleActive(false);
+              onPuzzleScreenChange?.(false);
+            },
+            variant: 'secondary',
+            icon: <Puzzle className="h-4 w-4" />,
+          },
+        ]}
+      />
     </div>
   );
 };

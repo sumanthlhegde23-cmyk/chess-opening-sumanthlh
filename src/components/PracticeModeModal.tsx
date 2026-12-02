@@ -87,6 +87,7 @@ import {
 } from '../utils/openingIdentifier';
 import { OpeningPuzzlesSection } from './OpeningPuzzlesSection';
 import { SoloChessSection } from './SoloChessSection';
+import { CelebrationOverlay } from './CelebrationOverlay';
 import { TimeControlPicker } from './TimeControlPicker';
 import { formatClock, getTimeControl, TIME_CONTROLS, TimeControl } from '../types/timeControl';
 
@@ -99,6 +100,7 @@ interface PracticeModeModalProps {
   onOpenChatAiWithFen?: (fen: string) => void;
   initialOpeningId?: string;
   initialVariationId?: string;
+  username?: string;
 }
 
 type PracticeTab = 'home' | 'editor' | 'explorer' | 'play_engine' | 'puzzles' | 'solo';
@@ -222,6 +224,7 @@ export const PracticeModeModal: React.FC<PracticeModeModalProps> = ({
   onOpenChatAiWithFen,
   initialOpeningId,
   initialVariationId,
+  username,
 }) => {
   // Current active sub-mode (starts at Practice Home Screen with all options)
   const [activeTab, setActiveTab] = useState<PracticeTab>('home');
@@ -314,11 +317,15 @@ export const PracticeModeModal: React.FC<PracticeModeModalProps> = ({
   const [animatingEnginePiece, setAnimatingEnginePiece] = useState<EnginePieceAnimationState | null>(null);
   const engineSessionRef = useRef<number>(0);
   const [gameResult, setGameResult] = useState<'player' | 'engine' | 'draw' | null>(null);
+  const [engineCelebrationDismissed, setEngineCelebrationDismissed] = useState<boolean>(false);
   const [didPlayerResign, setDidPlayerResign] = useState<boolean>(false);
   const [engineEvalBar, setEngineEvalBar] = useState<string>('0.00');
 
   useEffect(() => {
-    if (!gameResult) return;
+    if (!gameResult) {
+      setEngineCelebrationDismissed(false);
+      return;
+    }
     onEngineGameCompleted?.(gameResult === 'player' ? 'win' : gameResult === 'engine' ? 'loss' : 'draw');
   }, [gameResult, onEngineGameCompleted]);
 
@@ -4990,6 +4997,8 @@ export const PracticeModeModal: React.FC<PracticeModeModalProps> = ({
                 onOpenChatAiWithFen={onOpenChatAiWithFen}
                 onPreviewFenChange={(fen) => setPreviewFen(fen)}
                 onPuzzleSolved={onPracticeActivity}
+                username={username}
+                boardTheme={boardTheme}
               />
             )}
 
@@ -5034,6 +5043,67 @@ export const PracticeModeModal: React.FC<PracticeModeModalProps> = ({
         </div>
       </div>
     </div>
+
+    {/* Personalized Play With Engine Result Celebration Overlay */}
+    <CelebrationOverlay
+      isOpen={
+        Boolean(gameResult) &&
+        isEngineBoardFullscreen &&
+        !isCompletedGameReviewOpen &&
+        !engineCelebrationDismissed
+      }
+      type={
+        gameResult === 'player'
+          ? 'engine_win'
+          : gameResult === 'engine'
+          ? 'engine_loss'
+          : 'engine_draw'
+      }
+      userName={username}
+      reason={
+        didPlayerResign
+          ? 'You resigned. Stockfish wins.'
+          : gameResult === 'draw'
+          ? 'The game ended in a draw.'
+          : gameResult === 'player'
+          ? `Victory against Stockfish Level ${engineLevel}!`
+          : `Stockfish Level ${engineLevel} won this match.`
+      }
+      onClose={() => setEngineCelebrationDismissed(true)}
+      actions={[
+        {
+          id: 'btn-engine-celebration-analyze',
+          label: 'Analyze Game',
+          onClick: () => {
+            setEngineCelebrationDismissed(true);
+            void handleAnalyzeCompletedGame();
+          },
+          variant: 'accent',
+          icon: <Sparkles className="h-4 w-4" />,
+        },
+        {
+          id: 'btn-engine-celebration-play-again',
+          label: 'Play Again',
+          onClick: () => {
+            setEngineCelebrationDismissed(true);
+            openEngineSetup('time');
+          },
+          variant: 'primary',
+          icon: <RotateCcw className="h-4 w-4" />,
+        },
+        {
+          id: 'btn-engine-celebration-home',
+          label: 'Home',
+          onClick: () => {
+            setEngineCelebrationDismissed(true);
+            handleReturnToPracticeHome();
+            onClose();
+          },
+          variant: 'secondary',
+          icon: <Home className="h-4 w-4" />,
+        },
+      ]}
+    />
     </>
   );
 };

@@ -27,6 +27,8 @@ import { UserProfileModal } from './components/UserProfileModal';
 import { StreakRewardModal, DailyReward } from './components/StreakRewardModal';
 import { VariationUnlockModal } from './components/VariationUnlockModal';
 import { OnlineChessGameModal } from './components/OnlineChessGameModal';
+import { CelebrationOverlay } from './components/CelebrationOverlay';
+import { markVariationCompleted } from './utils/celebrationHelpers';
 import { loadUserProfile, saveUserProfile, UserProfile } from './utils/userProfile';
 import { calculateStreakUpdate, StreakData, saveStreakData } from './utils/streakManager';
 import {
@@ -125,6 +127,13 @@ export default function App() {
   const [dailyReward, setDailyReward] = useState<DailyReward | null>(null);
   const [isVariationUnlocksOpen, setIsVariationUnlocksOpen] = useState(false);
   const [isOnlineChessGameOpen, setIsOnlineChessGameOpen] = useState(false);
+  const [variationCelebration, setVariationCelebration] = useState<{
+    openingName: string;
+    variationName: string;
+    movesLearned: number;
+    finalFen: string;
+    lastMove: { from: string; to: string } | null;
+  } | null>(null);
   const onboardingReturnScreenRef = useRef<'home' | 'openings' | 'variations' | 'study'>('home');
   const practiceExitedProgrammaticallyRef = useRef(false);
   const isPracticeOpenRef = useRef(false);
@@ -822,6 +831,42 @@ export default function App() {
     return undefined;
   }, [userDeviation, activeRefutation, currentVariation, currentMoveIndex]);
 
+  // Trigger Opening Variation Completion Celebration ONCE when the user reaches the final move
+  useEffect(() => {
+    if (
+      navigationScreen !== 'study' ||
+      viewMode !== 'repertoire' ||
+      activeRefutation ||
+      userDeviation ||
+      currentVariation.moves.length === 0
+    ) {
+      return;
+    }
+
+    if (currentMoveIndex === currentVariation.moves.length - 1) {
+      const isFirstCompletion = markVariationCompleted(currentVariation.id);
+      if (isFirstCompletion) {
+        setVariationCelebration({
+          openingName: currentOpening.name,
+          variationName: currentVariation.name,
+          movesLearned: currentVariation.moves.length,
+          finalFen: currentFen,
+          lastMove: lastMoveHighlight,
+        });
+      }
+    }
+  }, [
+    navigationScreen,
+    viewMode,
+    activeRefutation,
+    userDeviation,
+    currentMoveIndex,
+    currentVariation,
+    currentOpening.name,
+    currentFen,
+    lastMoveHighlight,
+  ]);
+
   // Handle board move attempt in Training Mode or Free Practice
   const handleMoveAttempt = useCallback(
     (_from: string, _to: string, san: string, isCorrect: boolean) => {
@@ -1454,12 +1499,47 @@ export default function App() {
         boardTheme={boardTheme}
         initialOpeningId={currentOpening?.id}
         initialVariationId={currentVariation?.id}
+        username={userProfile.username}
         onEngineGameCompleted={handleEngineGameCompleted}
         onPracticeActivity={recordQualifyingActivity}
         onOpenChatAiWithFen={(fen) => {
           setChatAiInitialFen(fen);
           setIsChatAiOpen(true);
         }}
+      />
+
+      {/* Opening Variation Completion Celebration Overlay (triggers once on first completion) */}
+      <CelebrationOverlay
+        isOpen={Boolean(variationCelebration)}
+        type="variation_complete"
+        userName={userProfile.username}
+        openingName={variationCelebration?.openingName}
+        variationName={variationCelebration?.variationName}
+        movesLearned={variationCelebration?.movesLearned}
+        finalFen={variationCelebration?.finalFen}
+        lastMove={variationCelebration?.lastMove ?? null}
+        flipped={flipped}
+        boardTheme={boardTheme}
+        onClose={() => setVariationCelebration(null)}
+        actions={[
+          {
+            id: 'btn-variation-celebration-continue',
+            label: 'Continue Studying',
+            onClick: () => setVariationCelebration(null),
+            variant: 'primary',
+            icon: <BookOpen className="h-4 w-4" />,
+          },
+          {
+            id: 'btn-variation-celebration-all',
+            label: 'Explore Other Variations',
+            onClick: () => {
+              setVariationCelebration(null);
+              setNavigationScreen('variations');
+            },
+            variant: 'secondary',
+            icon: <ChevronRight className="h-4 w-4" />,
+          },
+        ]}
       />
 
       <UserProfileModal
