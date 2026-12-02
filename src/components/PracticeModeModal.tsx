@@ -39,6 +39,9 @@ import {
   Clock3,
   User,
   Home,
+  Camera,
+  Loader2,
+  AlertCircle,
 } from 'lucide-react';
 import { ChessPiece } from './ChessPiece';
 import { Chessboard } from './Chessboard';
@@ -53,6 +56,21 @@ import {
   MoveExplanationItem,
   explainPlayedMove,
 } from '../utils/stockfishService';
+import {
+  analyzeMovesWithClassification,
+  ClassifiedMoveResult,
+  MoveClassificationSummary,
+  MoveToClassifyInput,
+} from '../utils/moveClassifier';
+import {
+  MoveClassificationBadge,
+  MoveClassificationSummaryTable,
+} from './MoveClassificationSummaryTable';
+import {
+  analyzeChessScreenshot,
+  ScreenshotAnalysisResponse,
+  validateChessFen,
+} from '../utils/screenshotAnalyzer';
 import {
   PlatformType,
   getOpeningStatsForPosition,
@@ -84,6 +102,7 @@ type CompletedGameReview = {
   moves: EngineGameMove[];
   fens: string[];
   explanations: (MoveExplanationItem | null)[];
+  playerColor: Color;
 };
 
 const START_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
@@ -243,6 +262,18 @@ export const PracticeModeModal: React.FC<PracticeModeModalProps> = ({
   const [reviewPositionAnalysis, setReviewPositionAnalysis] = useState<EngineAnalysisResult | null>(null);
   const [isReviewAnalysisLoading, setIsReviewAnalysisLoading] = useState<boolean>(false);
   const [reviewAnalysisError, setReviewAnalysisError] = useState<string | null>(null);
+  const [reviewClassifications, setReviewClassifications] = useState<ClassifiedMoveResult[]>([]);
+  const [reviewClassificationSummary, setReviewClassificationSummary] = useState<MoveClassificationSummary | null>(null);
+  const [isClassifyingGame, setIsClassifyingGame] = useState<boolean>(false);
+  const [classificationProgress, setClassificationProgress] = useState<{ completed: number; total: number } | null>(null);
+  const [classificationError, setClassificationError] = useState<string | null>(null);
+  const reviewClassificationAbortRef = useRef<AbortController | null>(null);
+
+  // Screenshot AI Analysis states (Analysis Board)
+  const screenshotInputRef = useRef<HTMLInputElement | null>(null);
+  const [isAnalyzingScreenshot, setIsAnalyzingScreenshot] = useState<boolean>(false);
+  const [screenshotError, setScreenshotError] = useState<string | null>(null);
+  const [screenshotInfo, setScreenshotInfo] = useState<ScreenshotAnalysisResponse | null>(null);
 
   // Play Engine states
   const [playerColor, setPlayerColor] = useState<Color>('w');
@@ -376,6 +407,15 @@ export const PracticeModeModal: React.FC<PracticeModeModalProps> = ({
     setDidPlayerResign(false);
     setDrawNotice(null);
     setIsDrawPending(false);
+    reviewClassificationAbortRef.current?.abort();
+    reviewClassificationAbortRef.current = null;
+    setReviewClassifications([]);
+    setReviewClassificationSummary(null);
+    setIsClassifyingGame(false);
+    setClassificationProgress(null);
+    setClassificationError(null);
+    setScreenshotError(null);
+    setScreenshotInfo(null);
     setIsCompletedGameReviewOpen(false);
     setCompletedGameReview(null);
     setIsPuzzleActive(false);
@@ -1029,11 +1069,75 @@ export const PracticeModeModal: React.FC<PracticeModeModalProps> = ({
   const handleApplyCustomFen = () => {
     const input = customFenInput.trim();
     if (!input) return;
-    setBoardFen(input);
+    const fenCheck = validateChessFen(input);
+    const boardPart = input.split(/\s+/)[0] || '';
+    const hasEightRanks = boardPart.split('/').length === 8;
+    if (!fenCheck.valid && !hasEightRanks) {
+      setAnalysisError(fenCheck.error || 'Invalid FEN string. Please check the notation and try again.');
+      return;
+    }
+    setBoardFen(fenCheck.valid && fenCheck.normalizedFen ? fenCheck.normalizedFen : input);
     setSelectedSquare(null);
     setEngineAnalysis(null);
     setAnalysisError(null);
+    setScreenshotError(null);
+    setScreenshotInfo(null);
     chessAudio.playMove();
+  };
+
+  const handleScreenshotFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file || isAnalysisMode) return;
+
+    setIsAnalyzingScreenshot(true);
+    setScreenshotError(null);
+    setScreenshotInfo(null);
+    setAnalysisError(null);
+
+    try {
+      const result = await analyzeChessScreenshot(file);
+      setBoardFen(result.fen);
+      setCustomFenInput(result.fen);
+      setIsFlipped(result.orientation === 'black');
+      setSelectedSquare(null);
+      setEngineAnalysis(null);
+      setPreviewFen(null);
+      setActiveExplanationIndex(null);
+      setScreenshotInfo(result);
+      chessAudio.playMove();
+    } catch (err) {
+      setScreenshotError(
+        err instanceof Error
+          ? err.message
+          : 'Could not recognize the chessboard screenshot. Please upload a clearer image or set up the board manually.'
+      );
+    } finally {
+      setIsAnalyzingScreenshot(false);
+    }
+  };
+
+  const handleToggleScreenshotTurn = () => {
+    const parts = boardFen.trim().split(/\s+/);
+    if (parts.length < 2) return;
+    const nextTurn: 'w' | 'b' = parts[1] === 'b' ? 'w' : 'b';
+    parts[1] = nextTurn;
+    parts[3] = '-';
+    const nextFen = parts.join(' ');
+    const check = validateChessFen(nextFen);
+    if (!check.valid || !check.normalizedFen) {
+      setScreenshotError(
+        check.error || 'Cannot switch side to move because the opposing king would be left in check.'
+      );
+      return;
+    }
+    setBoardFen(check.normalizedFen);
+    setCustomFenInput(check.normalizedFen);
+    setEngineAnalysis(null);
+    setScreenshotError(null);
+    setScreenshotInfo((prev) =>
+      prev ? { ...prev, fen: check.normalizedFen!, sideToMove: nextTurn, sideToMoveDefaulted: false } : prev
+    );
   };
 
   const handleCopyFen = () => {
@@ -1452,6 +1556,15 @@ export const PracticeModeModal: React.FC<PracticeModeModalProps> = ({
       : { w: timeControl.minutes * 60_000, b: timeControl.minutes * 60_000 };
     activeClockColorRef.current = 'w';
     lastClockTickRef.current = Date.now();
+    reviewClassificationAbortRef.current?.abort();
+    reviewClassificationAbortRef.current = null;
+    setReviewClassifications([]);
+    setReviewClassificationSummary(null);
+    setIsClassifyingGame(false);
+    setClassificationProgress(null);
+    setClassificationError(null);
+    setScreenshotError(null);
+    setScreenshotInfo(null);
     setIsCompletedGameReviewOpen(false);
     setCompletedGameReview(null);
     setReviewPlyIndex(0);
@@ -1552,25 +1665,76 @@ export const PracticeModeModal: React.FC<PracticeModeModalProps> = ({
     const fenHistory = [START_FEN];
     const moves: EngineGameMove[] = [];
     const explanations: (MoveExplanationItem | null)[] = [];
+    const movesToClassify: MoveToClassifyInput[] = [];
 
     try {
-      for (const move of engineGameHistory) {
+      for (let i = 0; i < engineGameHistory.length; i++) {
+        const move = engineGameHistory[i];
         const fenBeforeMove = chess.fen();
+        const moverColor = chess.turn();
         const playedMove = chess.move(move.san);
+        const fenAfterMove = chess.fen();
         moves.push({ san: playedMove.san, from: playedMove.from, to: playedMove.to });
         explanations.push(explainPlayedMove(fenBeforeMove, playedMove.san));
-        fenHistory.push(chess.fen());
+        fenHistory.push(fenAfterMove);
+        movesToClassify.push({
+          ply: i + 1,
+          moveNumber: Math.floor(i / 2) + 1,
+          color: moverColor,
+          san: playedMove.san,
+          from: playedMove.from as Square,
+          to: playedMove.to as Square,
+          fenBefore: fenBeforeMove,
+          fenAfter: fenAfterMove,
+          isUserMove: moverColor === playerColor,
+        });
       }
     } catch {
       setAnalysisError('Could not replay the completed game for analysis.');
       return;
     }
 
-    setCompletedGameReview({ moves, fens: fenHistory, explanations });
+    reviewClassificationAbortRef.current?.abort();
+    const controller = new AbortController();
+    reviewClassificationAbortRef.current = controller;
+
+    setCompletedGameReview({ moves, fens: fenHistory, explanations, playerColor });
     setIsCompletedGameReviewOpen(true);
     setReviewPlyIndex(0);
     setReviewPositionAnalysis(null);
     setReviewAnalysisError(null);
+    setReviewClassifications([]);
+    setReviewClassificationSummary(null);
+    setClassificationError(null);
+    setIsClassifyingGame(true);
+    setClassificationProgress({ completed: 0, total: movesToClassify.length });
+
+    try {
+      const report = await analyzeMovesWithClassification(movesToClassify, {
+        signal: controller.signal,
+        onProgress: (completed, total) => {
+          if (!controller.signal.aborted) {
+            setClassificationProgress({ completed, total });
+          }
+        },
+      });
+      if (!controller.signal.aborted) {
+        setReviewClassifications(report.moves);
+        setReviewClassificationSummary(report.summary);
+      }
+    } catch (err) {
+      if (!controller.signal.aborted) {
+        setClassificationError(
+          err instanceof Error
+            ? err.message
+            : 'Could not complete engine move classification for this game.'
+        );
+      }
+    } finally {
+      if (!controller.signal.aborted) {
+        setIsClassifyingGame(false);
+      }
+    }
   };
 
   const handleReviewNavigation = (direction: -1 | 1) => {
@@ -1585,6 +1749,15 @@ export const PracticeModeModal: React.FC<PracticeModeModalProps> = ({
   };
 
   const handleExitCompletedGameReview = () => {
+    reviewClassificationAbortRef.current?.abort();
+    reviewClassificationAbortRef.current = null;
+    setReviewClassifications([]);
+    setReviewClassificationSummary(null);
+    setIsClassifyingGame(false);
+    setClassificationProgress(null);
+    setClassificationError(null);
+    setScreenshotError(null);
+    setScreenshotInfo(null);
     setIsCompletedGameReviewOpen(false);
     setCompletedGameReview(null);
     setReviewPlyIndex(0);
@@ -1812,6 +1985,15 @@ export const PracticeModeModal: React.FC<PracticeModeModalProps> = ({
                 </p>
               </header>
 
+              <MoveClassificationSummaryTable
+                summary={reviewClassificationSummary}
+                isLoading={isClassifyingGame}
+                progress={classificationProgress}
+                error={classificationError}
+                title="Game Performance Summary"
+                subtitle={`Your moves (${completedGameReview.playerColor === 'w' ? 'White' : 'Black'}) · Engine moves excluded`}
+              />
+
               <div className="mx-auto w-full max-w-[540px]">
                 <Chessboard
                   fen={completedGameReview.fens[reviewPlyIndex]}
@@ -1827,11 +2009,18 @@ export const PracticeModeModal: React.FC<PracticeModeModalProps> = ({
               <section aria-live="polite" className="space-y-3 rounded-xl border border-zinc-800 bg-[#141720] p-4 sm:p-5">
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-800 pb-3">
                   <div>
-                    <h3 className="text-sm font-bold text-zinc-100">
-                      {reviewPlyIndex === 0
-                        ? 'Starting Position'
-                        : `Move ${completedGameReview.moves[reviewPlyIndex - 1]?.san ?? ''}`}
-                    </h3>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h3 className="text-sm font-bold text-zinc-100">
+                        {reviewPlyIndex === 0
+                          ? 'Starting Position'
+                          : `Move ${completedGameReview.moves[reviewPlyIndex - 1]?.san ?? ''}`}
+                      </h3>
+                      {reviewPlyIndex > 0 && reviewClassifications[reviewPlyIndex - 1] && (
+                        <MoveClassificationBadge
+                          classification={reviewClassifications[reviewPlyIndex - 1].classification}
+                        />
+                      )}
+                    </div>
                     <p className="mt-1 text-xs text-zinc-400">
                       {reviewPlyIndex === 0
                         ? 'The game begins from the standard starting position.'
@@ -1841,7 +2030,11 @@ export const PracticeModeModal: React.FC<PracticeModeModalProps> = ({
                   <div className="rounded-lg border border-cyan-500/30 bg-cyan-500/10 px-3 py-2 text-right">
                     <div className="text-[10px] font-bold uppercase tracking-wider text-cyan-300">Position Evaluation</div>
                     <div className="font-mono text-lg font-black text-cyan-200">
-                      {isReviewAnalysisLoading ? '…' : reviewPositionAnalysis?.evalScore ?? '--'}
+                      {isReviewAnalysisLoading
+                        ? '…'
+                        : reviewPositionAnalysis?.evalScore ??
+                          (reviewPlyIndex > 0 ? reviewClassifications[reviewPlyIndex - 1]?.evalAfterLabel : undefined) ??
+                          '--'}
                     </div>
                   </div>
                 </div>
@@ -1854,9 +2047,22 @@ export const PracticeModeModal: React.FC<PracticeModeModalProps> = ({
                         {completedGameReview.explanations[reviewPlyIndex - 1]?.color === 'Black' ? '..' : ''}
                         {' '}{completedGameReview.explanations[reviewPlyIndex - 1]?.san}
                       </span>
+                      {reviewClassifications[reviewPlyIndex - 1] && (
+                        <MoveClassificationBadge
+                          classification={reviewClassifications[reviewPlyIndex - 1].classification}
+                          compact
+                        />
+                      )}
                       <span className="rounded-full border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-[10px] font-bold text-amber-300">
                         {completedGameReview.explanations[reviewPlyIndex - 1]?.tacticalConcept}
                       </span>
+                      {reviewClassifications[reviewPlyIndex - 1]?.bestMoveSan &&
+                        reviewClassifications[reviewPlyIndex - 1].bestMoveSan !==
+                          completedGameReview.moves[reviewPlyIndex - 1]?.san && (
+                          <span className="rounded-full border border-cyan-500/30 bg-cyan-500/10 px-2 py-0.5 font-mono text-[10px] font-bold text-cyan-300">
+                            Best: {reviewClassifications[reviewPlyIndex - 1].bestMoveSan}
+                          </span>
+                        )}
                     </div>
                     <p className="text-sm leading-relaxed text-zinc-200">
                       {completedGameReview.explanations[reviewPlyIndex - 1]?.explanation}
@@ -1884,6 +2090,8 @@ export const PracticeModeModal: React.FC<PracticeModeModalProps> = ({
                 <div className="space-y-2">
                   {completedGameReview.moves.map((move, index) => {
                     const explanation = completedGameReview.explanations[index];
+                    const classified = reviewClassifications[index];
+                    const isUserPly = (index % 2 === 0 ? 'w' : 'b') === completedGameReview.playerColor;
                     const isActive = reviewPlyIndex === index + 1;
                     return (
                       <button
@@ -1894,11 +2102,33 @@ export const PracticeModeModal: React.FC<PracticeModeModalProps> = ({
                           isActive ? 'border-cyan-400/70 bg-cyan-950/35' : 'border-zinc-800 bg-[#11141c] hover:border-zinc-600'
                         }`}
                       >
-                        <span className="flex flex-wrap items-center gap-2">
-                          <span className="font-mono text-xs font-bold text-cyan-300">
-                            {Math.floor(index / 2) + 1}{index % 2 === 1 ? '...' : '.'} {move.san}
+                        <span className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="flex flex-wrap items-center gap-2">
+                            <span className="font-mono text-xs font-bold text-cyan-300">
+                              {Math.floor(index / 2) + 1}{index % 2 === 1 ? '...' : '.'} {move.san}
+                            </span>
+                            <span
+                              className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${
+                                isUserPly
+                                  ? 'bg-amber-500/15 text-amber-300 border border-amber-500/30'
+                                  : 'bg-zinc-800 text-zinc-400 border border-zinc-700'
+                              }`}
+                            >
+                              {isUserPly ? 'You' : 'Engine'}
+                            </span>
+                            {classified && (
+                              <MoveClassificationBadge
+                                classification={classified.classification}
+                                compact
+                              />
+                            )}
+                            {explanation && <span className="text-[10px] font-semibold text-amber-300">{explanation.tacticalConcept}</span>}
                           </span>
-                          {explanation && <span className="text-[10px] font-semibold text-amber-300">{explanation.tacticalConcept}</span>}
+                          {classified && (
+                            <span className="font-mono text-[11px] font-bold text-zinc-400">
+                              {classified.evalAfterLabel}
+                            </span>
+                          )}
                         </span>
                         {explanation && <span className="mt-1 block text-xs leading-relaxed text-zinc-300">{explanation.explanation}</span>}
                         {explanation && <span className="mt-1 block text-[11px] leading-relaxed text-zinc-500">Idea: {explanation.threatOrIdea}</span>}
@@ -3107,48 +3337,142 @@ export const PracticeModeModal: React.FC<PracticeModeModalProps> = ({
                   </div>
                 )}
 
-                {/* FEN Management Input */}
-                <div className="p-3 rounded-xl bg-[#111319] border border-zinc-800 flex flex-col sm:flex-row items-center gap-2 text-xs">
-                  <div className="flex items-center gap-1.5 text-zinc-400 font-semibold shrink-0">
-                    {isAnalysisMode && <Lock className="w-3 h-3 text-cyan-400" />}
-                    <span>FEN:</span>
-                  </div>
-                  <input
-                    id="input-editor-fen"
-                    type="text"
-                    disabled={isAnalysisMode}
-                    value={customFenInput}
-                    onChange={(e) => setCustomFenInput(e.target.value)}
-                    placeholder="rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
-                    className={`flex-1 w-full bg-black/40 border border-zinc-800 rounded px-2.5 py-1 font-mono text-[11px] ${
-                      isAnalysisMode ? 'text-zinc-500 cursor-not-allowed' : 'text-zinc-300'
-                    }`}
-                  />
-                  <div className="flex items-center gap-1.5 shrink-0">
-                    <button
-                      id="btn-apply-fen"
-                      type="button"
+                {/* FEN Management & AI Screenshot Analysis Input */}
+                <div className="p-3 rounded-xl bg-[#111319] border border-zinc-800 space-y-2.5 text-xs">
+                  <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+                    <div className="flex items-center gap-1.5 text-zinc-400 font-semibold shrink-0">
+                      {isAnalysisMode && <Lock className="w-3 h-3 text-cyan-400" />}
+                      <span>FEN:</span>
+                    </div>
+                    <input
+                      id="input-editor-fen"
+                      type="text"
                       disabled={isAnalysisMode}
-                      onClick={handleApplyCustomFen}
-                      className={`px-2.5 py-1 rounded font-semibold text-[11px] transition-colors ${
-                        isAnalysisMode
-                          ? 'bg-zinc-900 text-zinc-600 border border-zinc-800 cursor-not-allowed'
-                          : 'bg-zinc-800 hover:bg-zinc-700 text-zinc-200 cursor-pointer'
+                      value={customFenInput}
+                      onChange={(e) => setCustomFenInput(e.target.value)}
+                      placeholder="rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
+                      className={`flex-1 w-full bg-black/40 border border-zinc-800 rounded px-2.5 py-1.5 font-mono text-[11px] ${
+                        isAnalysisMode ? 'text-zinc-500 cursor-not-allowed' : 'text-zinc-300'
                       }`}
-                      title={isAnalysisMode ? 'Board editing locked during analysis. Unlock above to load new FEN.' : 'Apply FEN to board'}
-                    >
-                      Load FEN
-                    </button>
-                    <button
-                      id="btn-copy-fen"
-                      type="button"
-                      onClick={handleCopyFen}
-                      className="px-2.5 py-1 rounded bg-zinc-800 hover:bg-zinc-700 text-zinc-200 font-semibold text-[11px] flex items-center gap-1 cursor-pointer"
-                    >
-                      {copiedFen ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
-                      <span>{copiedFen ? 'Copied' : 'Copy'}</span>
-                    </button>
+                    />
+                    <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                      <button
+                        id="btn-apply-fen"
+                        type="button"
+                        disabled={isAnalysisMode}
+                        onClick={handleApplyCustomFen}
+                        className={`px-2.5 py-1.5 rounded font-semibold text-[11px] transition-colors ${
+                          isAnalysisMode
+                            ? 'bg-zinc-900 text-zinc-600 border border-zinc-800 cursor-not-allowed'
+                            : 'bg-zinc-800 hover:bg-zinc-700 text-zinc-200 cursor-pointer'
+                        }`}
+                        title={isAnalysisMode ? 'Board editing locked during analysis. Unlock above to load new FEN.' : 'Apply FEN to board'}
+                      >
+                        Load FEN
+                      </button>
+                      <button
+                        id="btn-copy-fen"
+                        type="button"
+                        onClick={handleCopyFen}
+                        className="px-2.5 py-1.5 rounded bg-zinc-800 hover:bg-zinc-700 text-zinc-200 font-semibold text-[11px] flex items-center gap-1 cursor-pointer"
+                      >
+                        {copiedFen ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
+                        <span>{copiedFen ? 'Copied' : 'Copy'}</span>
+                      </button>
+                      <input
+                        ref={screenshotInputRef}
+                        id="input-upload-screenshot"
+                        type="file"
+                        accept="image/png,image/jpeg,.png,.jpg,.jpeg"
+                        onChange={handleScreenshotFileChange}
+                        className="hidden"
+                      />
+                      <button
+                        id="btn-upload-screenshot"
+                        type="button"
+                        disabled={isAnalysisMode || isAnalyzingScreenshot}
+                        onClick={() => screenshotInputRef.current?.click()}
+                        className={`px-2.5 py-1.5 rounded font-semibold text-[11px] flex items-center gap-1.5 border transition-colors ${
+                          isAnalysisMode || isAnalyzingScreenshot
+                            ? 'bg-zinc-900 text-zinc-500 border-zinc-800 cursor-not-allowed'
+                            : 'bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-200 border-cyan-500/40 cursor-pointer'
+                        }`}
+                        title={
+                          isAnalysisMode
+                            ? 'Unlock board editing above to upload a new chessboard screenshot.'
+                            : 'Upload a PNG or JPG chessboard screenshot for AI position recognition'
+                        }
+                      >
+                        {isAnalyzingScreenshot ? (
+                          <Loader2 className="w-3.5 h-3.5 animate-spin text-cyan-300" />
+                        ) : (
+                          <Camera className="w-3.5 h-3.5 text-cyan-300" />
+                        )}
+                        <span>
+                          {isAnalyzingScreenshot ? 'Reading Board…' : 'Upload Screenshot (AI Analysis)'}
+                        </span>
+                      </button>
+                    </div>
                   </div>
+
+                  {/* Loading indicator during AI Vision screenshot processing */}
+                  {isAnalyzingScreenshot && (
+                    <div
+                      role="status"
+                      aria-live="polite"
+                      className="flex items-center gap-2 rounded-lg border border-cyan-500/30 bg-cyan-500/10 px-3 py-2 text-cyan-200 text-xs"
+                    >
+                      <Loader2 className="w-4 h-4 animate-spin text-cyan-300 shrink-0" />
+                      <span>AI Vision is scanning all 64 squares, piece colors, and board orientation…</span>
+                    </div>
+                  )}
+
+                  {/* Screenshot recognition error */}
+                  {screenshotError && (
+                    <div
+                      role="alert"
+                      className="flex items-start gap-2 rounded-lg border border-rose-500/40 bg-rose-500/10 px-3 py-2 text-rose-200 text-xs"
+                    >
+                      <AlertCircle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
+                      <span>{screenshotError}</span>
+                    </div>
+                  )}
+
+                  {/* Screenshot recognition success banner */}
+                  {screenshotInfo && !isAnalyzingScreenshot && (
+                    <div
+                      data-testid="screenshot-recognition-banner"
+                      className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 rounded-lg border border-emerald-500/35 bg-emerald-500/10 px-3 py-2 text-emerald-200 text-xs"
+                    >
+                      <div className="space-y-0.5">
+                        <div className="font-bold flex flex-wrap items-center gap-1.5">
+                          <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                          <span>Position loaded from screenshot</span>
+                          <span className="rounded bg-black/30 px-1.5 py-0.5 text-[10px] font-semibold text-zinc-200">
+                            {screenshotInfo.orientation === 'black' ? 'Black POV' : 'White POV'}
+                          </span>
+                          <span className="rounded bg-black/30 px-1.5 py-0.5 text-[10px] font-semibold text-amber-200">
+                            {screenshotInfo.sideToMove === 'w' ? 'White to move' : 'Black to move'}
+                          </span>
+                          <span className="rounded bg-black/30 px-1.5 py-0.5 text-[10px] uppercase text-cyan-200">
+                            {screenshotInfo.confidence} confidence
+                          </span>
+                        </div>
+                        {screenshotInfo.notes && (
+                          <p className="text-[11px] text-zinc-300 leading-relaxed">{screenshotInfo.notes}</p>
+                        )}
+                      </div>
+                      {!isAnalysisMode && (
+                        <button
+                          type="button"
+                          onClick={handleToggleScreenshotTurn}
+                          className="shrink-0 self-start sm:self-center px-2.5 py-1 rounded-md border border-amber-400/40 bg-amber-500/15 hover:bg-amber-500/25 text-amber-200 text-[11px] font-bold cursor-pointer transition-colors"
+                        >
+                          Switch to {screenshotInfo.sideToMove === 'w' ? 'Black' : 'White'} to move
+                        </button>
+                      )}
+                    </div>
+                  )}
                 </div>
               </div>
             )}

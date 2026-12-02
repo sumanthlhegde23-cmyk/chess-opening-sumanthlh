@@ -41,17 +41,29 @@ import {
   EngineAnalysisResult,
   MoveExplanationItem,
 } from '../utils/stockfishService';
+import {
+  analyzeMovesWithClassification,
+  ClassifiedMoveResult,
+  MoveClassificationSummary,
+  MoveToClassifyInput,
+} from '../utils/moveClassifier';
+import {
+  MoveClassificationBadge,
+  MoveClassificationSummaryTable,
+} from './MoveClassificationSummaryTable';
 
 export interface PlayedMoveItem {
   san: string;
   from?: Square;
   to?: Square;
   fen: string;
+  fenBefore?: string;
   ply: number;
   moveNum: number;
   color: 'White' | 'Black';
   isSolutionMove: boolean;
   isEngineReply?: boolean;
+  isUserMove?: boolean;
   expectedMove?: string;
   tacticalConcept?: string;
   explanation?: string;
@@ -127,6 +139,18 @@ export const OpeningPuzzlesSection: React.FC<OpeningPuzzlesSectionProps> = ({
   const [showAnalysisSection, setShowAnalysisSection] = useState<boolean>(true);
   const [expandedMoveIdx, setExpandedMoveIdx] = useState<number | null>(null);
 
+  // Shared Move Classification & Performance Summary states (Puzzle Mode)
+  const [puzzleClassifications, setPuzzleClassifications] = useState<ClassifiedMoveResult[]>([]);
+  const [puzzleClassificationSummary, setPuzzleClassificationSummary] =
+    useState<MoveClassificationSummary | null>(null);
+  const [isClassifyingPuzzle, setIsClassifyingPuzzle] = useState<boolean>(false);
+  const [puzzleClassificationProgress, setPuzzleClassificationProgress] = useState<{
+    completed: number;
+    total: number;
+  } | null>(null);
+  const [puzzleClassificationError, setPuzzleClassificationError] = useState<string | null>(null);
+  const puzzleClassificationAbortRef = useRef<AbortController | null>(null);
+
   // Current opening and variation objects
   const currentOpening = useMemo(() => {
     return getOpeningById(selectedOpeningId) || openings[0];
@@ -184,9 +208,94 @@ export const OpeningPuzzlesSection: React.FC<OpeningPuzzlesSectionProps> = ({
     return motifDescription;
   }, [currentPuzzle]);
 
+  // Shared engine-based classification for all played moves in the current puzzle
+  const runPuzzleMoveClassification = useCallback(
+    async (movesList: PlayedMoveItem[]) => {
+      puzzleClassificationAbortRef.current?.abort();
+      if (movesList.length === 0) {
+        setPuzzleClassifications([]);
+        setPuzzleClassificationSummary(null);
+        setIsClassifyingPuzzle(false);
+        setPuzzleClassificationProgress(null);
+        setPuzzleClassificationError(null);
+        return;
+      }
+
+      const controller = new AbortController();
+      puzzleClassificationAbortRef.current = controller;
+      setIsClassifyingPuzzle(true);
+      setPuzzleClassificationError(null);
+
+      const inputs: MoveToClassifyInput[] = [];
+      let runningFen = currentPuzzle.fen;
+
+      for (let i = 0; i < movesList.length; i++) {
+        const m = movesList[i];
+        const fenBefore = m.fenBefore || runningFen;
+        const moverColor: 'w' | 'b' = m.color === 'White' ? 'w' : 'b';
+        let fromSq = m.from;
+        let toSq = m.to;
+        if (!fromSq || !toSq) {
+          try {
+            const c = new Chess(fenBefore);
+            const applied = c.move(m.san);
+            if (applied) {
+              fromSq = applied.from as Square;
+              toSq = applied.to as Square;
+            }
+          } catch {
+            // Keep fallback below
+          }
+        }
+        inputs.push({
+          ply: m.ply,
+          moveNumber: m.moveNum,
+          color: moverColor,
+          san: m.san,
+          from: (fromSq || 'e2') as Square,
+          to: (toSq || 'e4') as Square,
+          fenBefore,
+          fenAfter: m.fen,
+          isUserMove: m.isUserMove ?? (!m.isEngineReply && m.color === (currentPuzzle.sideToPlay === 'white' ? 'White' : 'Black')),
+        });
+        runningFen = m.fen;
+      }
+
+      setPuzzleClassificationProgress({ completed: 0, total: inputs.length });
+
+      try {
+        const report = await analyzeMovesWithClassification(inputs, {
+          signal: controller.signal,
+          onProgress: (completed, total) => {
+            if (!controller.signal.aborted) {
+              setPuzzleClassificationProgress({ completed, total });
+            }
+          },
+        });
+        if (!controller.signal.aborted) {
+          setPuzzleClassifications(report.moves);
+          setPuzzleClassificationSummary(report.summary);
+        }
+      } catch (err) {
+        if (!controller.signal.aborted) {
+          setPuzzleClassificationError(
+            err instanceof Error
+              ? err.message
+              : 'Could not complete engine move classification for this puzzle.'
+          );
+        }
+      } finally {
+        if (!controller.signal.aborted) {
+          setIsClassifyingPuzzle(false);
+        }
+      }
+    },
+    [currentPuzzle.fen, currentPuzzle.sideToPlay]
+  );
+
   // Execute Stockfish 18 analysis for a given position
   const runStockfishAnalysis = useCallback(
-    async (fenToAnalyze: string) => {
+    async (fenToAnalyze: string, movesToClassify?: PlayedMoveItem[]) => {
       setIsAnalyzing(true);
       try {
         const result = await analyzePositionStockfish18(fenToAnalyze);
@@ -196,8 +305,11 @@ export const OpeningPuzzlesSection: React.FC<OpeningPuzzlesSectionProps> = ({
       } finally {
         setIsAnalyzing(false);
       }
+      if (movesToClassify && movesToClassify.length > 0) {
+        void runPuzzleMoveClassification(movesToClassify);
+      }
     },
-    []
+    [runPuzzleMoveClassification]
   );
 
   // Load the puzzle into the board
@@ -219,6 +331,13 @@ export const OpeningPuzzlesSection: React.FC<OpeningPuzzlesSectionProps> = ({
       setPlayedMoves([]);
       setActivePreviewMoveIndex(null);
       setEngineAnalysis(null);
+      puzzleClassificationAbortRef.current?.abort();
+      puzzleClassificationAbortRef.current = null;
+      setPuzzleClassifications([]);
+      setPuzzleClassificationSummary(null);
+      setIsClassifyingPuzzle(false);
+      setPuzzleClassificationProgress(null);
+      setPuzzleClassificationError(null);
       onPuzzleMoveFeedback?.(null);
       onPuzzleInteractionLockChange?.(false);
       onPreviewFenChange?.(null);
@@ -302,15 +421,20 @@ export const OpeningPuzzlesSection: React.FC<OpeningPuzzlesSectionProps> = ({
 
       const expl = generateMoveExplanation(san, color, isSolution, expectedPlayerMove);
 
+      const fenBeforeUserMove =
+        playedMoves.length > 0 ? playedMoves[playedMoves.length - 1].fen : currentPuzzle.fen;
+
       const userMoveItem: PlayedMoveItem = {
         san,
         from,
         to,
         fen: nextFen,
+        fenBefore: fenBeforeUserMove,
         ply,
         moveNum,
         color,
         isSolutionMove: isSolution,
+        isUserMove: true,
         expectedMove: expectedPlayerMove,
         tacticalConcept: expl.concept,
         explanation: expl.explanation,
@@ -322,7 +446,7 @@ export const OpeningPuzzlesSection: React.FC<OpeningPuzzlesSectionProps> = ({
       onPreviewFenChange?.(null);
 
       if (autoAnalyseEnabled) {
-        runStockfishAnalysis(nextFen);
+        runStockfishAnalysis(nextFen, updatedMoves);
       }
 
       if (isSolution) {
@@ -340,6 +464,7 @@ export const OpeningPuzzlesSection: React.FC<OpeningPuzzlesSectionProps> = ({
           setSolvedList((prev) => (prev.includes(puzzleNumber) ? prev : [...prev, puzzleNumber]));
           onPuzzleSolved?.();
           chessAudio.playCheck();
+          void runPuzzleMoveClassification(updatedMoves);
         } else {
           // Opponent has a reply move in the sequence
           const opponentMove = currentPuzzle.solutionMoves[nextStep];
@@ -370,15 +495,18 @@ export const OpeningPuzzlesSection: React.FC<OpeningPuzzlesSectionProps> = ({
                   from: m.from as Square,
                   to: m.to as Square,
                   fen: oppFen,
+                  fenBefore: nextFen,
                   ply: oppPly,
                   moveNum: oppMoveNum,
                   color: oppColor,
                   isSolutionMove: true,
+                  isUserMove: false,
                   tacticalConcept: 'Opponent Forced Defense',
                   explanation: `${oppColor} plays ${m.san} under tactical compulsion. Find the follow-up move to clinch the position!`,
                 };
 
-                setPlayedMoves([...updatedMoves, oppItem]);
+                const movesWithReply = [...updatedMoves, oppItem];
+                setPlayedMoves(movesWithReply);
                 const isPuzzleComplete = nextStep + 1 >= currentPuzzle.solutionMoves.length || chess.isGameOver();
                 if (isPuzzleComplete) {
                   setPuzzleStatus('solved');
@@ -390,6 +518,7 @@ export const OpeningPuzzlesSection: React.FC<OpeningPuzzlesSectionProps> = ({
                   setSolvedList((prev) => (prev.includes(puzzleNumber) ? prev : [...prev, puzzleNumber]));
                   onPuzzleSolved?.();
                   chessAudio.playCheck();
+                  void runPuzzleMoveClassification(movesWithReply);
                 } else {
                   setPuzzleStatus('playing');
                   setFeedbackMessage(`Your turn: play the decisive finish!`);
@@ -397,7 +526,7 @@ export const OpeningPuzzlesSection: React.FC<OpeningPuzzlesSectionProps> = ({
                 }
 
                 if (autoAnalyseEnabled) {
-                  runStockfishAnalysis(oppFen);
+                  runStockfishAnalysis(oppFen, movesWithReply);
                 }
               }
             } catch {
@@ -434,25 +563,30 @@ export const OpeningPuzzlesSection: React.FC<OpeningPuzzlesSectionProps> = ({
             const replyPly = updatedMoves.length + 1;
             const opponentColor: 'White' | 'Black' = color === 'White' ? 'Black' : 'White';
             onUpdateBoardFen(replyFen);
-            setPlayedMoves([
+            const movesWithRefutation: PlayedMoveItem[] = [
               ...updatedMoves,
               {
                 san: reply.san,
                 from: reply.from as Square,
                 to: reply.to as Square,
                 fen: replyFen,
+                fenBefore: nextFen,
                 ply: replyPly,
                 moveNum: Math.floor((replyPly - 1) / 2) + 1,
                 color: opponentColor,
                 isSolutionMove: false,
                 isEngineReply: true,
+                isUserMove: false,
                 tacticalConcept: 'Stockfish Refutation',
                 explanation: `Stockfish replies with ${reply.san} after the incorrect move. Reset or undo to retry the puzzle.`,
               },
-            ]);
+            ];
+            setPlayedMoves(movesWithRefutation);
             setFeedbackMessage(`Wrong move (${san}). Stockfish replies ${reply.san}; undo or reset to try again.`);
+            void runPuzzleMoveClassification(movesWithRefutation);
           } catch {
             setFeedbackMessage(`Wrong move (${san}). Stockfish could not reply; undo or reset to try again.`);
+            void runPuzzleMoveClassification(updatedMoves);
           }
         }, 0);
       }
@@ -466,6 +600,7 @@ export const OpeningPuzzlesSection: React.FC<OpeningPuzzlesSectionProps> = ({
       puzzleNumber,
       autoAnalyseEnabled,
       runStockfishAnalysis,
+      runPuzzleMoveClassification,
       onUpdateBoardFen,
       onPuzzleMoveFeedback,
       onPuzzleInteractionLockChange,
@@ -510,6 +645,15 @@ export const OpeningPuzzlesSection: React.FC<OpeningPuzzlesSectionProps> = ({
     setPuzzleStatus('playing');
     onPuzzleMoveFeedback?.(null);
     onPuzzleInteractionLockChange?.(false);
+
+    if (nextMoves.length === 0) {
+      puzzleClassificationAbortRef.current?.abort();
+      setPuzzleClassifications([]);
+      setPuzzleClassificationSummary(null);
+      setIsClassifyingPuzzle(false);
+    } else if (puzzleClassificationSummary || autoAnalyseEnabled) {
+      void runPuzzleMoveClassification(nextMoves);
+    }
 
     if (autoAnalyseEnabled) {
       runStockfishAnalysis(prevFen);
@@ -999,15 +1143,33 @@ export const OpeningPuzzlesSection: React.FC<OpeningPuzzlesSectionProps> = ({
             <button
               id="btn-run-puzzle-analysis"
               type="button"
-              disabled={isAnalyzing}
-              onClick={() => runStockfishAnalysis(currentFen)}
+              disabled={isAnalyzing || isClassifyingPuzzle}
+              onClick={() => runStockfishAnalysis(currentFen, playedMoves)}
               className="px-3 py-1.5 rounded-lg bg-cyan-500 hover:bg-cyan-400 disabled:opacity-50 text-zinc-950 font-bold text-xs flex items-center gap-1.5 transition-colors cursor-pointer shadow"
             >
               <Cpu className="w-3.5 h-3.5" />
-              {isAnalyzing ? 'Analyzing...' : 'Analyse & Explain'}
+              {isAnalyzing || isClassifyingPuzzle ? 'Analyzing...' : 'Analyse & Explain'}
             </button>
           </div>
         </div>
+
+        {/* Puzzle Move Classification Performance Summary (shown before move-by-move analysis) */}
+        {(isClassifyingPuzzle || puzzleClassificationSummary || puzzleClassificationError) && (
+          <MoveClassificationSummaryTable
+            summary={puzzleClassificationSummary}
+            isLoading={isClassifyingPuzzle}
+            progress={puzzleClassificationProgress}
+            error={puzzleClassificationError}
+            compact
+            title="Puzzle Performance Summary"
+            subtitle={`Your moves (${currentPuzzle.sideToPlay === 'white' ? 'White' : 'Black'}) · Engine & opponent replies excluded`}
+            incompleteNotice={
+              puzzleStatus !== 'solved'
+                ? 'This puzzle is not yet completed. The performance summary and classifications below cover only the moves played so far.'
+                : null
+            }
+          />
+        )}
 
         {/* Moves Played List & Step-by-Step Breakdown */}
         {playedMoves.length > 0 ? (
@@ -1026,6 +1188,7 @@ export const OpeningPuzzlesSection: React.FC<OpeningPuzzlesSectionProps> = ({
               {playedMoves.map((m, idx) => {
                 const isSelectedForPreview = activePreviewMoveIndex === idx;
                 const isExpanded = expandedMoveIdx === idx;
+                const classified = puzzleClassifications[idx];
 
                 return (
                   <div
@@ -1039,7 +1202,7 @@ export const OpeningPuzzlesSection: React.FC<OpeningPuzzlesSectionProps> = ({
                     <div className="flex items-center justify-between gap-2">
                       <div
                         onClick={() => handleSelectMoveForPreview(idx)}
-                        className="flex items-center gap-2 cursor-pointer flex-1"
+                        className="flex flex-wrap items-center gap-2 cursor-pointer flex-1"
                       >
                         <span className="font-mono font-bold text-zinc-400 text-[11px]">
                           {m.ply % 2 !== 0 ? `${m.moveNum}.` : `${m.moveNum}...`}
@@ -1057,6 +1220,13 @@ export const OpeningPuzzlesSection: React.FC<OpeningPuzzlesSectionProps> = ({
                           {m.color}
                         </span>
 
+                        {classified && classified.isUserMove && (
+                          <MoveClassificationBadge
+                            classification={classified.classification}
+                            compact
+                          />
+                        )}
+
                         {m.isSolutionMove ? (
                           <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
                             Solution Move
@@ -1068,6 +1238,12 @@ export const OpeningPuzzlesSection: React.FC<OpeningPuzzlesSectionProps> = ({
                         ) : (
                           <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-red-500/20 text-red-300 border border-red-500/30">
                             Incorrect Move
+                          </span>
+                        )}
+
+                        {classified && (
+                          <span className="font-mono text-[10px] font-bold text-zinc-400">
+                            {classified.evalAfterLabel}
                           </span>
                         )}
                       </div>

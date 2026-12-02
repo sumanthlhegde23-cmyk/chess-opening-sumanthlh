@@ -4,7 +4,7 @@ import { fileURLToPath } from 'url';
 import { createServer as createViteServer } from 'vite';
 import { GoogleGenAI } from '@google/genai';
 import { randomBytes } from 'crypto';
-import { Chess } from 'chess.js';
+import { Chess, validateFen } from 'chess.js';
 import { getTimeControl } from './src/types/timeControl';
 import dotenv from 'dotenv';
 import { supportedLanguageCodes } from './src/data/languages';
@@ -18,7 +18,7 @@ const __dirname = path.dirname(__filename);
 const app = express();
 const PORT = 3000;
 
-app.use(express.json());
+app.use(express.json({ limit: '15mb' }));
 
 let aiClient: GoogleGenAI | null = null;
 function getAI(): GoogleGenAI | null {
@@ -676,6 +676,306 @@ app.post('/api/chat', async (req, res) => {
       isChessRelated: true,
       discarded: false,
       source: 'fallback-on-error',
+    });
+  }
+});
+
+const SCREENSHOT_VISION_PROMPT = `You are a precision chess board computer-vision engine.
+Carefully inspect the uploaded image and reconstruct the exact chess position across all 64 squares.
+
+CRITICAL RULES:
+1. First verify whether the image actually shows a readable 8x8 chessboard. If not, or if the image is too blurry/cropped/obstructed to identify pieces reliably, set "isChessboard": false and explain why in "error".
+2. Detect board orientation:
+   - "white" if rank 1 (a1..h1) is at the bottom and file a is on the left.
+   - "black" if rank 8 (h8..a8) is at the bottom and file h is on the left (rotated board).
+   Use visible board coordinates (1-8, a-h), piece placement, pawn direction, and UI labels to determine orientation.
+3. Read EVERY SINGLE SQUARE from rank 8 down to rank 1, and from file a to file h (standard FEN order: rank 8 first, rank 1 last, ALWAYS in White-standard FEN coordinate order even if the screenshot is rotated to Black's perspective!).
+4. Use standard FEN piece letters:
+   - White pieces (uppercase): K, Q, R, B, N, P
+   - Black pieces (lowercase): k, q, r, b, n, p
+   - Empty consecutive squares: digits 1 through 8. Each of the 8 ranks MUST sum to exactly 8.
+5. NEVER assume the starting position. NEVER invent or hallucinate pieces that are not clearly on the board.
+6. Handle all common chess themes and piece sets (Chess.com, Lichess, Chess24, ChessBase, physical/2D boards, wood/green/blue/dark themes).
+7. Side to move ("w" or "b"): determine from move highlights, active clock, turn indicator, or check state if visible; otherwise set "unknown".
+8. Castling rights: determine from king/rook positions if clearly eligible (e.g. "KQkq", "KQ", "-"), or set "unknown".
+9. En passant square: if a two-square pawn advance is clearly highlighted as the last move and en passant is legal, include the target square (e.g. "e3"), otherwise "-".
+
+Respond ONLY with a valid JSON object matching this exact schema (no markdown fences, no extra prose):
+{
+  "isChessboard": true,
+  "confidence": "high" | "medium" | "low",
+  "boardOrientation": "white" | "black",
+  "piecePlacement": "<8 slash-separated FEN ranks>",
+  "sideToMove": "w" | "b" | "unknown",
+  "castlingRights": "<KQkq subset or - or unknown>",
+  "enPassant": "<square or ->",
+  "notes": "<short note about any uncertainty or defaults>",
+  "error": null
+}`;
+
+function expandFenRank(rank: string): string[] | null {
+  const squares: string[] = [];
+  for (const ch of rank) {
+    if (ch >= '1' && ch <= '8') {
+      const count = Number(ch);
+      for (let i = 0; i < count; i++) squares.push('');
+    } else if ('pnbrqkPNBRQK'.includes(ch)) {
+      squares.push(ch);
+    } else {
+      return null;
+    }
+  }
+  return squares.length === 8 ? squares : null;
+}
+
+function sanitizeAndValidateVisionFen(parsed: any): {
+  ok: true;
+  fen: string;
+  orientation: 'white' | 'black';
+  sideToMove: 'w' | 'b';
+  sideToMoveDefaulted: boolean;
+  castlingDefaulted: boolean;
+  confidence: 'high' | 'medium' | 'low';
+  notes?: string;
+} | { ok: false; error: string } {
+  if (!parsed || parsed.isChessboard === false) {
+    return {
+      ok: false,
+      error:
+        (typeof parsed?.error === 'string' && parsed.error.trim()) ||
+        'No readable chessboard was detected in this image. Please upload a clearer chessboard screenshot or set up the position manually.',
+    };
+  }
+
+  const rawPlacement = typeof parsed.piecePlacement === 'string' ? parsed.piecePlacement.trim() : '';
+  const placementOnly = rawPlacement.split(/\s+/)[0] || '';
+  const ranks = placementOnly.split('/');
+  if (ranks.length !== 8) {
+    return {
+      ok: false,
+      error: 'Could not read all 8 ranks from the screenshot. Please upload a clearer, uncropped board image.',
+    };
+  }
+
+  const grid: string[][] = [];
+  let whiteKings = 0;
+  let blackKings = 0;
+  for (let r = 0; r < 8; r++) {
+    const row = expandFenRank(ranks[r]);
+    if (!row) {
+      return {
+        ok: false,
+        error: 'The screenshot could not be mapped cleanly to 64 squares. Please upload a clearer image or adjust the board manually.',
+      };
+    }
+    for (let c = 0; c < 8; c++) {
+      const sq = row[c];
+      if (sq === 'K') whiteKings += 1;
+      if (sq === 'k') blackKings += 1;
+      if ((r === 0 || r === 7) && (sq === 'P' || sq === 'p')) {
+        return {
+          ok: false,
+          error: 'Detected an impossible pawn on the 1st or 8th rank. Please upload a clearer screenshot or correct the position manually.',
+        };
+      }
+    }
+    grid.push(row);
+  }
+
+  if (whiteKings !== 1 || blackKings !== 1) {
+    return {
+      ok: false,
+      error: 'Could not clearly identify both the White King and Black King. Please upload a clearer chessboard screenshot.',
+    };
+  }
+
+  // Determine legally eligible castling rights based on king/rook squares
+  const eligibleCastling =
+    (grid[7][4] === 'K' && grid[7][7] === 'R' ? 'K' : '') +
+    (grid[7][4] === 'K' && grid[7][0] === 'R' ? 'Q' : '') +
+    (grid[0][4] === 'k' && grid[0][7] === 'r' ? 'k' : '') +
+    (grid[0][4] === 'k' && grid[0][0] === 'r' ? 'q' : '');
+
+  const rawCastling = typeof parsed.castlingRights === 'string' ? parsed.castlingRights.trim() : 'unknown';
+  let castlingDefaulted = false;
+  let castling = '-';
+  if (rawCastling === 'unknown' || rawCastling === '') {
+    castling = eligibleCastling || '-';
+    castlingDefaulted = true;
+  } else if (rawCastling === '-') {
+    castling = '-';
+  } else {
+    const filtered = ['K', 'Q', 'k', 'q']
+      .filter((flag) => rawCastling.includes(flag) && eligibleCastling.includes(flag))
+      .join('');
+    castling = filtered || '-';
+  }
+
+  const rawTurn = typeof parsed.sideToMove === 'string' ? parsed.sideToMove.trim().toLowerCase() : 'unknown';
+  let sideToMove: 'w' | 'b' = rawTurn === 'b' ? 'b' : 'w';
+  let sideToMoveDefaulted = rawTurn !== 'w' && rawTurn !== 'b';
+
+  const rawEp = typeof parsed.enPassant === 'string' ? parsed.enPassant.trim() : '-';
+  let enPassant = /^[a-h][36]$/.test(rawEp) ? rawEp : '-';
+
+  const buildCandidateFen = (turn: 'w' | 'b', ep: string) =>
+    `${placementOnly} ${turn} ${castling} ${ep} 0 1`;
+
+  let candidateFen = buildCandidateFen(sideToMove, enPassant);
+  let validation = validateFen(candidateFen);
+
+  // If en passant square caused invalidity, clear en passant and retry
+  if (!validation.ok && enPassant !== '-') {
+    enPassant = '-';
+    candidateFen = buildCandidateFen(sideToMove, enPassant);
+    validation = validateFen(candidateFen);
+  }
+
+  // Verify loadability with chess.js (handles opponent-already-in-check case)
+  const tryLoad = (fen: string): string | null => {
+    if (!validateFen(fen).ok) return null;
+    try {
+      const c = new Chess(fen);
+      return c.fen();
+    } catch {
+      return null;
+    }
+  };
+
+  let finalFen = tryLoad(candidateFen);
+  if (!finalFen) {
+    // Try flipping side-to-move (e.g., if sideToMove was defaulted to 'w' while Black is in check)
+    const flippedTurn: 'w' | 'b' = sideToMove === 'w' ? 'b' : 'w';
+    const flippedFen = tryLoad(buildCandidateFen(flippedTurn, '-'));
+    if (flippedFen) {
+      finalFen = flippedFen;
+      sideToMove = flippedTurn;
+      enPassant = '-';
+      sideToMoveDefaulted = false;
+    }
+  }
+
+  if (!finalFen) {
+    return {
+      ok: false,
+      error: 'The recognized pieces did not form a legal chess position. Please upload a clearer screenshot or adjust the board manually.',
+    };
+  }
+
+  const confidence: 'high' | 'medium' | 'low' =
+    parsed.confidence === 'high' || parsed.confidence === 'low' ? parsed.confidence : 'medium';
+  const orientation: 'white' | 'black' =
+    parsed.boardOrientation === 'black' ? 'black' : 'white';
+
+  const noteParts: string[] = [];
+  if (typeof parsed.notes === 'string' && parsed.notes.trim()) {
+    noteParts.push(parsed.notes.trim());
+  }
+  if (sideToMoveDefaulted) {
+    noteParts.push('Side to move could not be determined from the screenshot and defaulted to White (you can switch it below).');
+  }
+  if (castlingDefaulted) {
+    noteParts.push(`Castling rights defaulted to "${castling}" based on King and Rook positions.`);
+  }
+  if (confidence === 'low') {
+    noteParts.push('Recognition confidence is low — please verify the pieces or upload a clearer screenshot.');
+  }
+
+  return {
+    ok: true,
+    fen: finalFen,
+    orientation,
+    sideToMove,
+    sideToMoveDefaulted,
+    castlingDefaulted,
+    confidence,
+    notes: noteParts.length > 0 ? noteParts.join(' ') : undefined,
+  };
+}
+
+app.post('/api/analyze-screenshot', async (req, res) => {
+  try {
+    const { imageBase64, mimeType } = req.body || {};
+    if (typeof imageBase64 !== 'string' || !imageBase64.trim()) {
+      res.status(400).json({ error: 'Please select a chessboard screenshot image to analyze.' });
+      return;
+    }
+
+    const normalizedMime = typeof mimeType === 'string' ? mimeType.toLowerCase().trim() : '';
+    const allowedMimes = new Set(['image/png', 'image/jpeg', 'image/jpg', 'image/webp']);
+    if (!allowedMimes.has(normalizedMime)) {
+      res.status(400).json({ error: 'Unsupported image format. Please upload a PNG, JPG, or JPEG screenshot.' });
+      return;
+    }
+
+    const ai = getAI();
+    if (!ai) {
+      res.status(503).json({
+        error: 'AI Vision service is not configured on this server (missing GEMINI_API_KEY). You can still paste a FEN or set up the board manually.',
+      });
+      return;
+    }
+
+    const cleanBase64 = imageBase64.replace(/^data:image\/[a-z+]+;base64,/i, '').trim();
+    const response = await ai.models.generateContent({
+      model: 'gemini-3.8-flash',
+      contents: [
+        {
+          role: 'user',
+          parts: [
+            { text: SCREENSHOT_VISION_PROMPT },
+            {
+              inlineData: {
+                mimeType: normalizedMime === 'image/jpg' ? 'image/jpeg' : normalizedMime,
+                data: cleanBase64,
+              },
+            },
+          ],
+        },
+      ],
+      config: {
+        temperature: 0.1,
+      },
+    });
+
+    const rawText = (response.text || '')
+      .trim()
+      .replace(/^```(?:json)?\s*/i, '')
+      .replace(/\s*```$/, '');
+
+    let parsed: any;
+    try {
+      parsed = JSON.parse(rawText);
+    } catch {
+      const jsonMatch = rawText.match(/\{[\s\S]*\}/);
+      if (!jsonMatch) {
+        res.status(422).json({
+          error: 'AI could not extract a chessboard from this image. Please upload a clearer screenshot or set up the position manually.',
+        });
+        return;
+      }
+      parsed = JSON.parse(jsonMatch[0]);
+    }
+
+    const validated = sanitizeAndValidateVisionFen(parsed);
+    if (validated.ok === false) {
+      res.status(422).json({ error: validated.error });
+      return;
+    }
+
+    res.json({
+      fen: validated.fen,
+      orientation: validated.orientation,
+      sideToMove: validated.sideToMove,
+      sideToMoveDefaulted: validated.sideToMoveDefaulted,
+      castlingDefaulted: validated.castlingDefaulted,
+      confidence: validated.confidence,
+      notes: validated.notes,
+    });
+  } catch (error) {
+    console.error('Screenshot vision analysis error:', error);
+    res.status(502).json({
+      error: 'Could not process the chessboard screenshot right now. Please try again with a clearer PNG/JPG image.',
     });
   }
 });

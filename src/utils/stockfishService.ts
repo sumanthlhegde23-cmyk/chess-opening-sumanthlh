@@ -533,7 +533,48 @@ export function explainPlayedMove(fen: string, san: string): MoveExplanationItem
   }
 }
 
-type UciSearchResult = { bestMove: string; score?: number; mate?: number };
+type UciPvLine = { uci: string; score?: number; mate?: number };
+type UciSearchResult = { bestMove: string; score?: number; mate?: number; pvLines?: UciPvLine[] };
+
+export interface EvaluatedCandidateMove {
+  uci: string;
+  san: string;
+  scoreCp: number; // White's perspective in centipawns
+  mate?: number; // White's perspective: +N = White mates in N, -N = Black mates in N
+}
+
+export interface PositionEvalResult {
+  fen: string;
+  turn: 'w' | 'b';
+  legalMoveCount: number;
+  bestMove: EvaluatedCandidateMove | null;
+  secondBestMove: EvaluatedCandidateMove | null;
+  evalCp: number; // White's perspective in centipawns
+  mate?: number; // White's perspective
+  evalLabel: string;
+  source: 'stockfish' | 'alphabeta' | 'terminal';
+  moveScores?: Record<string, { scoreCp: number; mate?: number }>;
+}
+
+const positionEvalCache = new Map<string, PositionEvalResult>();
+const MAX_EVAL_CACHE_SIZE = 600;
+
+function getEvalCacheKey(fen: string): string {
+  return fen.trim().split(/\s+/).slice(0, 4).join(' ');
+}
+
+export function clearPositionEvalCache(): void {
+  positionEvalCache.clear();
+}
+
+export function formatEvalScore(scoreCp: number, mate?: number): string {
+  if (mate !== undefined) {
+    if (mate === 0) return scoreCp >= 0 ? '+M0' : '-M0';
+    return `${mate > 0 ? '+' : '-'}M${Math.abs(mate)}`;
+  }
+  const pawns = scoreCp / 100;
+  return pawns >= 0 ? `+${pawns.toFixed(2)}` : pawns.toFixed(2);
+}
 
 let stockfishWorker: Worker | null = null;
 let stockfishReady: Promise<void> | null = null;
@@ -545,10 +586,14 @@ let activeUciSearch: {
   reject: (error: Error) => void;
   score?: number;
   mate?: number;
+  pvMap: Map<number, UciPvLine>;
 } | null = null;
 let stockfishQueue: Promise<void> = Promise.resolve();
 
 function getStockfishWorker(): Promise<void> {
+  if (typeof Worker === 'undefined') {
+    return Promise.reject(new Error('Web Worker is unavailable in this environment.'));
+  }
   if (stockfishReady) return stockfishReady;
 
   stockfishReady = new Promise<void>((resolve, reject) => {
@@ -569,16 +614,45 @@ function getStockfishWorker(): Promise<void> {
           resolveStockfishReady?.();
           resolveStockfishReady = null;
         } else if (line.startsWith('info ')) {
-          const scoreMatch = line.match(/\bscore cp (-?\d+)/);
-          const mateMatch = line.match(/\bscore mate (-?\d+)/);
-          if (scoreMatch && activeUciSearch) activeUciSearch.score = Number(scoreMatch[1]);
-          if (mateMatch && activeUciSearch) activeUciSearch.mate = Number(mateMatch[1]);
+          if (activeUciSearch) {
+            const multiPvMatch = line.match(/\bmultipv (\d+)/);
+            const pvIdx = multiPvMatch ? Number(multiPvMatch[1]) : 1;
+            const scoreMatch = line.match(/\bscore cp (-?\d+)/);
+            const mateMatch = line.match(/\bscore mate (-?\d+)/);
+            const pvMoveMatch = line.match(/\bpv ([a-h][1-8][a-h][1-8][qrbn]?)/);
+
+            if (pvIdx === 1) {
+              if (scoreMatch) {
+                activeUciSearch.score = Number(scoreMatch[1]);
+                activeUciSearch.mate = undefined;
+              }
+              if (mateMatch) {
+                activeUciSearch.mate = Number(mateMatch[1]);
+              }
+            }
+
+            if (pvMoveMatch) {
+              const existing = activeUciSearch.pvMap.get(pvIdx) || { uci: pvMoveMatch[1] };
+              existing.uci = pvMoveMatch[1];
+              if (scoreMatch) {
+                existing.score = Number(scoreMatch[1]);
+                existing.mate = undefined;
+              }
+              if (mateMatch) {
+                existing.mate = Number(mateMatch[1]);
+              }
+              activeUciSearch.pvMap.set(pvIdx, existing);
+            }
+          }
         } else if (line.startsWith('bestmove ')) {
           const bestMove = line.split(/\s+/)[1];
           const search = activeUciSearch;
           activeUciSearch = null;
           if (search && bestMove && bestMove !== '(none)') {
-            search.resolve({ bestMove, score: search.score, mate: search.mate });
+            const pvLines = Array.from(search.pvMap.entries())
+              .sort((a, b) => a[0] - b[0])
+              .map(([, v]) => v);
+            search.resolve({ bestMove, score: search.score, mate: search.mate, pvLines });
           } else if (search) {
             search.reject(new Error('Stockfish returned no legal move.'));
           }
@@ -624,13 +698,14 @@ function searchWithStockfish(fen: string, level: number): Promise<UciSearchResul
     const skill = Math.round(((safeLevel - 1) / 17) * 20);
     stockfishWorker.postMessage('setoption name Threads value 1');
     stockfishWorker.postMessage('setoption name Hash value 32');
+    stockfishWorker.postMessage('setoption name MultiPV value 1');
     stockfishWorker.postMessage(`setoption name Skill Level value ${skill}`);
     stockfishWorker.postMessage('setoption name UCI_LimitStrength value true');
     stockfishWorker.postMessage(`setoption name UCI_Elo value ${elo}`);
     await waitForStockfishReady();
 
     return new Promise<UciSearchResult>((resolve, reject) => {
-      activeUciSearch = { resolve, reject };
+      activeUciSearch = { resolve, reject, pvMap: new Map() };
       const moveTime = Math.min(600, 250 + safeLevel * 20);
       stockfishWorker?.postMessage(`position fen ${fen}`);
       stockfishWorker?.postMessage(`go movetime ${moveTime}`);
@@ -640,6 +715,270 @@ function searchWithStockfish(fen: string, level: number): Promise<UciSearchResul
   const queuedSearch = stockfishQueue.then(search, search);
   stockfishQueue = queuedSearch.then(() => undefined, () => undefined);
   return queuedSearch;
+}
+
+function searchAnalysisWithStockfish(
+  fen: string,
+  multiPv: number = 2,
+  movetimeMs: number = 120,
+  timeoutMs: number = 2000
+): Promise<UciSearchResult> {
+  const search = async () => {
+    await getStockfishWorker();
+    if (!stockfishWorker) throw new Error('Stockfish worker is unavailable.');
+
+    stockfishWorker.postMessage('setoption name Threads value 1');
+    stockfishWorker.postMessage('setoption name Hash value 32');
+    stockfishWorker.postMessage('setoption name UCI_LimitStrength value false');
+    stockfishWorker.postMessage('setoption name Skill Level value 20');
+    stockfishWorker.postMessage(`setoption name MultiPV value ${multiPv}`);
+    await waitForStockfishReady();
+
+    return new Promise<UciSearchResult>((resolve, reject) => {
+      let settled = false;
+      const timer = setTimeout(() => {
+        if (!settled) {
+          settled = true;
+          try {
+            stockfishWorker?.postMessage('stop');
+          } catch {}
+          activeUciSearch = null;
+          reject(new Error('Stockfish analysis timed out.'));
+        }
+      }, timeoutMs);
+
+      activeUciSearch = {
+        pvMap: new Map(),
+        resolve: (res) => {
+          if (!settled) {
+            settled = true;
+            clearTimeout(timer);
+            resolve(res);
+          }
+        },
+        reject: (err) => {
+          if (!settled) {
+            settled = true;
+            clearTimeout(timer);
+            reject(err);
+          }
+        },
+      };
+
+      stockfishWorker?.postMessage(`position fen ${fen}`);
+      stockfishWorker?.postMessage(`go depth 11 movetime ${movetimeMs}`);
+    });
+  };
+
+  const queuedSearch = stockfishQueue.then(search, search);
+  stockfishQueue = queuedSearch.then(() => undefined, () => undefined);
+  return queuedSearch;
+}
+
+function uciToSan(fen: string, uci: string): string | null {
+  try {
+    const chess = new Chess(fen);
+    const from = uci.slice(0, 2) as Square;
+    const to = uci.slice(2, 4) as Square;
+    const promotion = uci[4] as PieceSymbol | undefined;
+    const move = chess.move({ from, to, promotion });
+    return move ? move.san : null;
+  } catch {
+    return null;
+  }
+}
+
+function evaluateTopMovesAlphaBeta(chess: Chess, depth: number = 2): PositionEvalResult {
+  const fen = chess.fen();
+  const turn = chess.turn();
+  const isWhite = turn === 'w';
+  const moves = chess.moves({ verbose: true });
+
+  if (moves.length === 0 || chess.isGameOver()) {
+    if (chess.isCheckmate()) {
+      const scoreCp = isWhite ? -10000 : 10000;
+      return {
+        fen,
+        turn,
+        legalMoveCount: 0,
+        bestMove: null,
+        secondBestMove: null,
+        evalCp: scoreCp,
+        mate: 0,
+        evalLabel: isWhite ? '-M0' : '+M0',
+        source: 'terminal',
+      };
+    }
+    return {
+      fen,
+      turn,
+      legalMoveCount: moves.length,
+      bestMove: null,
+      secondBestMove: null,
+      evalCp: 0,
+      evalLabel: '+0.00',
+      source: 'terminal',
+    };
+  }
+
+  // Evaluate each legal move to accurately find #1 and #2 best moves
+  const scored: EvaluatedCandidateMove[] = [];
+  const moveScores: Record<string, { scoreCp: number; mate?: number }> = {};
+  for (const m of moves) {
+    chess.move(m);
+    let scoreCp: number;
+    let mate: number | undefined;
+    if (chess.isCheckmate()) {
+      scoreCp = isWhite ? 10000 : -10000;
+      mate = isWhite ? 1 : -1;
+    } else if (chess.isDraw() || chess.isStalemate()) {
+      scoreCp = 0;
+    } else {
+      const res = alphaBeta(chess, Math.max(1, depth - 1), -Infinity, Infinity, !isWhite);
+      scoreCp = res.score;
+      if (Math.abs(scoreCp) >= 9000) {
+        const pliesRemaining = Math.max(1, Math.round(10000 - Math.abs(scoreCp)));
+        const movesToMate = Math.max(1, Math.ceil(pliesRemaining / 2));
+        mate = scoreCp > 0 ? movesToMate : -movesToMate;
+      }
+    }
+    chess.undo();
+
+    const candidate: EvaluatedCandidateMove = {
+      uci: `${m.from}${m.to}${m.promotion || ''}`,
+      san: m.san,
+      scoreCp,
+      mate,
+    };
+    scored.push(candidate);
+    moveScores[m.san] = { scoreCp, mate };
+  }
+
+  // Sort best-first for the side to move
+  scored.sort((a, b) => (isWhite ? b.scoreCp - a.scoreCp : a.scoreCp - b.scoreCp));
+
+  const best = scored[0] || null;
+  const second = scored[1] || null;
+  const evalCp = best ? best.scoreCp : 0;
+  const mate = best?.mate;
+
+  return {
+    fen,
+    turn,
+    legalMoveCount: moves.length,
+    bestMove: best,
+    secondBestMove: second,
+    evalCp,
+    mate,
+    evalLabel: formatEvalScore(evalCp, mate),
+    source: 'alphabeta',
+    moveScores,
+  };
+}
+
+/**
+ * Engine-backed position evaluator returning #1 and #2 best moves + White-perspective centipawn/mate evaluation.
+ * Uses Stockfish 19 WASM (MultiPV=2) in the browser with caching and timeout, falling back gracefully to alphaBeta.
+ */
+export async function evaluatePositionTopMoves(
+  fen: string,
+  options: { movetimeMs?: number; depth?: number; useWorker?: boolean } = {}
+): Promise<PositionEvalResult> {
+  const cacheKey = getEvalCacheKey(fen);
+  const cached = positionEvalCache.get(cacheKey);
+  if (cached) {
+    return cached;
+  }
+
+  const chess = new Chess(fen);
+  const turn = chess.turn();
+  const legalMoves = chess.moves({ verbose: true });
+
+  if (legalMoves.length === 0 || chess.isGameOver()) {
+    const terminalResult = evaluateTopMovesAlphaBeta(chess, 1);
+    if (positionEvalCache.size >= MAX_EVAL_CACHE_SIZE) {
+      const firstKey = positionEvalCache.keys().next().value;
+      if (firstKey) positionEvalCache.delete(firstKey);
+    }
+    positionEvalCache.set(cacheKey, terminalResult);
+    return terminalResult;
+  }
+
+  let result: PositionEvalResult | null = null;
+  const shouldUseWorker = options.useWorker !== false && typeof Worker !== 'undefined';
+
+  if (shouldUseWorker) {
+    try {
+      const multiPv = legalMoves.length > 1 ? 2 : 1;
+      const uciRes = await searchAnalysisWithStockfish(
+        fen,
+        multiPv,
+        options.movetimeMs ?? 110,
+        1800
+      );
+      const sign = turn === 'w' ? 1 : -1;
+
+      const toCandidate = (pvLine: UciPvLine): EvaluatedCandidateMove | null => {
+        const san = uciToSan(fen, pvLine.uci);
+        if (!san) return null;
+        const mateWhite = pvLine.mate !== undefined ? pvLine.mate * sign : undefined;
+        let scoreCpWhite: number;
+        if (mateWhite !== undefined) {
+          scoreCpWhite = mateWhite > 0 ? 10000 - Math.abs(mateWhite) : -10000 + Math.abs(mateWhite);
+        } else {
+          scoreCpWhite = (pvLine.score ?? 0) * sign;
+        }
+        return {
+          uci: pvLine.uci,
+          san,
+          scoreCp: scoreCpWhite,
+          mate: mateWhite,
+        };
+      };
+
+      const candidates = (uciRes.pvLines || [])
+        .map(toCandidate)
+        .filter((c): c is EvaluatedCandidateMove => c !== null);
+
+      if (candidates.length === 0 && uciRes.bestMove) {
+        const fallbackCandidate = toCandidate({
+          uci: uciRes.bestMove,
+          score: uciRes.score,
+          mate: uciRes.mate,
+        });
+        if (fallbackCandidate) candidates.push(fallbackCandidate);
+      }
+
+      if (candidates.length > 0) {
+        const best = candidates[0];
+        const second = candidates[1] ?? null;
+        result = {
+          fen,
+          turn,
+          legalMoveCount: legalMoves.length,
+          bestMove: best,
+          secondBestMove: second,
+          evalCp: best.scoreCp,
+          mate: best.mate,
+          evalLabel: formatEvalScore(best.scoreCp, best.mate),
+          source: 'stockfish',
+        };
+      }
+    } catch {
+      // Fallback to alphaBeta below
+    }
+  }
+
+  if (!result) {
+    result = evaluateTopMovesAlphaBeta(chess, options.depth ?? 2);
+  }
+
+  if (positionEvalCache.size >= MAX_EVAL_CACHE_SIZE) {
+    const firstKey = positionEvalCache.keys().next().value;
+    if (firstKey) positionEvalCache.delete(firstKey);
+  }
+  positionEvalCache.set(cacheKey, result);
+  return result;
 }
 
 /**
