@@ -67,6 +67,7 @@ import {
   MoveClassificationBadge,
   MoveClassificationSummaryTable,
 } from './MoveClassificationSummaryTable';
+import { CoachFeedbackCard } from './CoachFeedbackCard';
 import {
   analyzeChessScreenshot,
   ScreenshotAnalysisResponse,
@@ -2403,6 +2404,17 @@ export const PracticeModeModal: React.FC<PracticeModeModalProps> = ({
                       : null
                   }
                   showMoveArrow={reviewPlyIndex > 0}
+                  suggestedMoveArrow={
+                    reviewPlyIndex > 0 &&
+                    reviewClassifications[reviewPlyIndex - 1]?.coachFeedback.showBestMoveArrow &&
+                    reviewClassifications[reviewPlyIndex - 1]?.bestMoveFrom &&
+                    reviewClassifications[reviewPlyIndex - 1]?.bestMoveTo
+                      ? {
+                          from: reviewClassifications[reviewPlyIndex - 1].bestMoveFrom!,
+                          to: reviewClassifications[reviewPlyIndex - 1].bestMoveTo!,
+                        }
+                      : null
+                  }
                   interactive={false}
                 />
               </div>
@@ -2452,6 +2464,10 @@ export const PracticeModeModal: React.FC<PracticeModeModalProps> = ({
                     </div>
                   </div>
                 </div>
+
+                {reviewPlyIndex > 0 && reviewClassifications[reviewPlyIndex - 1] && (
+                  <CoachFeedbackCard classified={reviewClassifications[reviewPlyIndex - 1]} />
+                )}
 
                 {reviewPlyIndex > 0 && completedGameReview.explanations[reviewPlyIndex - 1] && (
                   <div className="space-y-2">

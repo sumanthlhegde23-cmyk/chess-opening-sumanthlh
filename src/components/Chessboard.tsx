@@ -20,6 +20,7 @@ interface ChessboardProps {
   lastMove?: { from: string; to: string } | null;
   moveClassification?: MoveClassification | null;
   showMoveArrow?: boolean;
+  suggestedMoveArrow?: { from: string; to: string } | null;
   interactive?: boolean;
   trainingMode?: boolean;
   expectedNextMove?: string; // SAN e.g. "Nf3"
@@ -47,6 +48,7 @@ export const Chessboard: React.FC<ChessboardProps> = ({
   lastMove = null,
   moveClassification = null,
   showMoveArrow = false,
+  suggestedMoveArrow = null,
   interactive = true,
   trainingMode = false,
   expectedNextMove,
@@ -369,19 +371,36 @@ export const Chessboard: React.FC<ChessboardProps> = ({
         )}
       </div>
 
-      {/* Directional Piece Movement Arrow Overlay (origin -> destination) */}
-      {showMoveArrow && lastMove && lastMove.from !== lastMove.to && (() => {
-        const fromPt = squareToPercentCenter(lastMove.from, flipped);
-        const toPt = squareToPercentCenter(lastMove.to, flipped);
-        const dx = toPt.x - fromPt.x;
-        const dy = toPt.y - fromPt.y;
-        const len = Math.hypot(dx, dy) || 1;
-        const shortenEnd = 3.2;
-        const endX = toPt.x - (dx / len) * shortenEnd;
-        const endY = toPt.y - (dy / len) * shortenEnd;
-        const arrowColor = moveClassification
+      {/* Directional Piece Movement & Engine Best-Move Suggestion Arrows */}
+      {((showMoveArrow && lastMove && lastMove.from !== lastMove.to) ||
+        (suggestedMoveArrow && suggestedMoveArrow.from !== suggestedMoveArrow.to)) && (() => {
+        const shortenLine = (fromSq: string, toSq: string, shortenEnd = 3.0) => {
+          const fromPt = squareToPercentCenter(fromSq, flipped);
+          const toPt = squareToPercentCenter(toSq, flipped);
+          const dx = toPt.x - fromPt.x;
+          const dy = toPt.y - fromPt.y;
+          const len = Math.hypot(dx, dy) || 1;
+          return {
+            x1: fromPt.x,
+            y1: fromPt.y,
+            x2: toPt.x - (dx / len) * shortenEnd,
+            y2: toPt.y - (dy / len) * shortenEnd,
+          };
+        };
+
+        const playedLine =
+          showMoveArrow && lastMove && lastMove.from !== lastMove.to
+            ? shortenLine(lastMove.from, lastMove.to, 2.8)
+            : null;
+        const playedColor = moveClassification
           ? CLASSIFICATION_META[moveClassification].arrowColor
           : '#f59e0b';
+
+        const suggestedLine =
+          suggestedMoveArrow && suggestedMoveArrow.from !== suggestedMoveArrow.to
+            ? shortenLine(suggestedMoveArrow.from, suggestedMoveArrow.to, 3.0)
+            : null;
+
         return (
           <svg
             aria-hidden="true"
@@ -391,26 +410,76 @@ export const Chessboard: React.FC<ChessboardProps> = ({
             <defs>
               <marker
                 id="analysis-move-arrowhead"
-                markerWidth="4.2"
-                markerHeight="4.2"
-                refX="2.2"
-                refY="2.1"
+                markerWidth="3.6"
+                markerHeight="3.6"
+                refX="2.1"
+                refY="1.8"
                 orient="auto"
               >
-                <polygon points="0 0, 4.2 2.1, 0 4.2" fill={arrowColor} fillOpacity="0.92" />
+                <polygon points="0 0, 3.6 1.8, 0 3.6" fill={playedColor} fillOpacity="0.88" />
+              </marker>
+              <marker
+                id="suggested-best-move-arrowhead"
+                markerWidth="4.0"
+                markerHeight="4.0"
+                refX="2.2"
+                refY="2.0"
+                orient="auto"
+              >
+                <polygon points="0 0, 4.0 2.0, 0 4.0" fill="#14b8a6" fillOpacity="0.96" />
               </marker>
             </defs>
-            <line
-              x1={fromPt.x}
-              y1={fromPt.y}
-              x2={endX}
-              y2={endY}
-              stroke={arrowColor}
-              strokeOpacity="0.88"
-              strokeWidth="2.1"
-              strokeLinecap="round"
-              markerEnd="url(#analysis-move-arrowhead)"
-            />
+
+            {/* Played move arrow (sleek, thinner) */}
+            {playedLine && (
+              <g opacity={suggestedLine ? 0.65 : 0.9}>
+                <line
+                  x1={playedLine.x1}
+                  y1={playedLine.y1}
+                  x2={playedLine.x2}
+                  y2={playedLine.y2}
+                  stroke="rgba(0,0,0,0.35)"
+                  strokeWidth="2.0"
+                  strokeLinecap="round"
+                />
+                <line
+                  x1={playedLine.x1}
+                  y1={playedLine.y1}
+                  x2={playedLine.x2}
+                  y2={playedLine.y2}
+                  stroke={playedColor}
+                  strokeWidth="1.35"
+                  strokeLinecap="round"
+                  markerEnd="url(#analysis-move-arrowhead)"
+                />
+              </g>
+            )}
+
+            {/* Engine Best-Move Suggestion Arrow (thin contrasting teal, clear on light & dark squares) */}
+            {suggestedLine && (
+              <g data-testid="engine-best-move-arrow">
+                <line
+                  x1={suggestedLine.x1}
+                  y1={suggestedLine.y1}
+                  x2={suggestedLine.x2}
+                  y2={suggestedLine.y2}
+                  stroke="rgba(0,0,0,0.48)"
+                  strokeWidth="2.15"
+                  strokeLinecap="round"
+                />
+                <line
+                  x1={suggestedLine.x1}
+                  y1={suggestedLine.y1}
+                  x2={suggestedLine.x2}
+                  y2={suggestedLine.y2}
+                  stroke="#14b8a6"
+                  strokeOpacity="0.96"
+                  strokeWidth="1.4"
+                  strokeLinecap="round"
+                  markerEnd="url(#suggested-best-move-arrowhead)"
+                />
+              </g>
+            )}
           </svg>
         );
       })()}

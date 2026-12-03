@@ -38,6 +38,7 @@ import {
   MoveClassificationBadge,
   MoveClassificationSummaryTable,
 } from './MoveClassificationSummaryTable';
+import { CoachFeedbackCard } from './CoachFeedbackCard';
 import { CelebrationOverlay } from './CelebrationOverlay';
 
 const START_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
@@ -665,6 +666,13 @@ export const SoloChessSection: React.FC<SoloChessSectionProps> = ({
             lastMove={activeMove ? { from: activeMove.from, to: activeMove.to } : null}
             moveClassification={activeClassified?.classification ?? null}
             showMoveArrow={reviewPlyIndex > 0}
+            suggestedMoveArrow={
+              activeClassified?.coachFeedback.showBestMoveArrow &&
+              activeClassified.bestMoveFrom &&
+              activeClassified.bestMoveTo
+                ? { from: activeClassified.bestMoveFrom, to: activeClassified.bestMoveTo }
+                : null
+            }
             interactive={false}
           />
         </div>
@@ -721,6 +729,8 @@ export const SoloChessSection: React.FC<SoloChessSectionProps> = ({
               </div>
             </div>
           </div>
+
+          {activeClassified && <CoachFeedbackCard classified={activeClassified} />}
 
           {activeExplanation ? (
             <div className="space-y-1.5 text-xs">

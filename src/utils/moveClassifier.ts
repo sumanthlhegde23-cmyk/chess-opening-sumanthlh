@@ -9,6 +9,7 @@ import {
   isOpeningBookMove,
   MoveMovementDetails,
 } from './openingBook';
+import { buildCoachFeedback, CoachFeedback } from './coachFeedback';
 
 export type MoveClassification =
   | 'brilliant'
@@ -222,6 +223,10 @@ export interface ClassifiedMoveResult {
   isUserMove: boolean;
   classification: MoveClassification;
   bestMoveSan: string | null;
+  bestMoveFrom: Square | null;
+  bestMoveTo: Square | null;
+  bestMoveDetails: MoveMovementDetails | null;
+  opponentBestReplySan: string | null;
   evalBeforeCp: number; // White's perspective
   evalAfterCp: number; // White's perspective
   evalBeforeLabel: string;
@@ -232,6 +237,7 @@ export interface ClassifiedMoveResult {
   isOnlyMove: boolean;
   openingName?: string;
   movementDetails: MoveMovementDetails;
+  coachFeedback: CoachFeedback;
 }
 
 export interface MoveClassificationSummary {
@@ -741,6 +747,57 @@ export async function analyzeMovesWithClassification(
       isBookMove: isBook,
     });
 
+    // Resolve engine's recommended best move strictly from the original position (fenBefore)
+    let bestMoveSan: string | null = evalBefore.bestMove?.san ?? null;
+    let bestMoveFrom: Square | null = null;
+    let bestMoveTo: Square | null = null;
+    let bestMoveDetails: MoveMovementDetails | null = null;
+
+    if (bestMoveSan) {
+      try {
+        const beforeChess = new Chess(item.fenBefore);
+        const appliedBest = beforeChess.move(bestMoveSan);
+        if (appliedBest) {
+          bestMoveSan = appliedBest.san;
+          bestMoveFrom = appliedBest.from as Square;
+          bestMoveTo = appliedBest.to as Square;
+          bestMoveDetails = describePieceMovement(
+            item.fenBefore,
+            appliedBest.san,
+            bestMoveFrom,
+            bestMoveTo
+          );
+        } else {
+          bestMoveSan = null;
+        }
+      } catch {
+        bestMoveSan = null;
+      }
+    }
+
+    const opponentBestReplySan = evalAfter.bestMove?.san ?? null;
+
+    const coachFeedback = buildCoachFeedback({
+      fenBefore: item.fenBefore,
+      fenAfter: item.fenAfter,
+      moverColor: item.color,
+      playedSan: item.san,
+      playedDetails: movementDetails,
+      classification: classified.classification,
+      bestMoveSan,
+      bestMoveFrom,
+      bestMoveTo,
+      bestMoveDetails,
+      opponentBestReplySan,
+      evalBeforeCp: evalBefore.evalCp,
+      evalAfterCp: evalAfter.evalCp,
+      evalAfterMate: evalAfter.mate,
+      evalLossCp: classified.evalLossCp,
+      isSacrifice: classified.isSacrifice,
+      isOnlyMove: classified.isOnlyMove,
+      openingName,
+    });
+
     results.push({
       ply: item.ply,
       moveNumber: item.moveNumber,
@@ -752,7 +809,11 @@ export async function analyzeMovesWithClassification(
       fenAfter: item.fenAfter,
       isUserMove: item.isUserMove,
       classification: classified.classification,
-      bestMoveSan: evalBefore.bestMove?.san ?? null,
+      bestMoveSan,
+      bestMoveFrom,
+      bestMoveTo,
+      bestMoveDetails,
+      opponentBestReplySan,
       evalBeforeCp: evalBefore.evalCp,
       evalAfterCp: evalAfter.evalCp,
       evalBeforeLabel: evalBefore.evalLabel || formatEvalScore(evalBefore.evalCp, evalBefore.mate),
@@ -763,6 +824,7 @@ export async function analyzeMovesWithClassification(
       isOnlyMove: classified.isOnlyMove,
       openingName,
       movementDetails,
+      coachFeedback,
     });
 
     options.onProgress?.(i + 1, total);
