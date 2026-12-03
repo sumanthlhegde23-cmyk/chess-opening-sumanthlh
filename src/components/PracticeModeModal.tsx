@@ -492,6 +492,21 @@ export const PracticeModeModal: React.FC<PracticeModeModalProps> = ({
 
   useEffect(() => {
     if (!isCompletedGameReviewOpen || !completedGameReview) return;
+    const handleArrowNav = (e: KeyboardEvent) => {
+      if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        setReviewPlyIndex((current) => Math.max(0, current - 1));
+      } else if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        setReviewPlyIndex((current) => Math.min(completedGameReview.moves.length, current + 1));
+      }
+    };
+    window.addEventListener('keydown', handleArrowNav);
+    return () => window.removeEventListener('keydown', handleArrowNav);
+  }, [isCompletedGameReviewOpen, completedGameReview]);
+
+  useEffect(() => {
+    if (!isCompletedGameReviewOpen || !completedGameReview) return;
 
     let isCurrentReview = true;
     setIsReviewAnalysisLoading(true);
@@ -2382,6 +2397,12 @@ export const PracticeModeModal: React.FC<PracticeModeModalProps> = ({
                   flipped={isFlipped}
                   theme={boardTheme}
                   lastMove={reviewPlyIndex > 0 ? completedGameReview.moves[reviewPlyIndex - 1] : null}
+                  moveClassification={
+                    reviewPlyIndex > 0
+                      ? reviewClassifications[reviewPlyIndex - 1]?.classification ?? null
+                      : null
+                  }
+                  showMoveArrow={reviewPlyIndex > 0}
                   interactive={false}
                 />
               </div>
@@ -2403,6 +2424,17 @@ export const PracticeModeModal: React.FC<PracticeModeModalProps> = ({
                         />
                       )}
                     </div>
+                    {reviewPlyIndex > 0 && reviewClassifications[reviewPlyIndex - 1]?.movementDetails && (
+                      <p
+                        data-testid="active-move-piece-movement"
+                        className="mt-1 text-xs font-semibold text-amber-200"
+                      >
+                        {reviewClassifications[reviewPlyIndex - 1].movementDetails.summaryText}
+                        {reviewClassifications[reviewPlyIndex - 1].openingName
+                          ? ` · ${reviewClassifications[reviewPlyIndex - 1].openingName}`
+                          : ''}
+                      </p>
+                    )}
                     <p className="mt-1 text-xs text-zinc-400">
                       {reviewPlyIndex === 0
                         ? 'The game begins from the standard starting position.'
@@ -2506,13 +2538,18 @@ export const PracticeModeModal: React.FC<PracticeModeModalProps> = ({
                             )}
                             {explanation && <span className="text-[10px] font-semibold text-amber-300">{explanation.tacticalConcept}</span>}
                           </span>
-                          {classified && (
-                            <span className="font-mono text-[11px] font-bold text-zinc-400">
-                              {classified.evalAfterLabel}
+                            {classified && (
+                              <span className="font-mono text-[11px] font-bold text-zinc-400">
+                                {classified.evalAfterLabel}
+                              </span>
+                            )}
+                          </span>
+                          {classified?.movementDetails && (
+                            <span className="mt-1 block text-[11px] font-semibold text-amber-200/90">
+                              {classified.movementDetails.summaryText}
                             </span>
                           )}
-                        </span>
-                        {explanation && <span className="mt-1 block text-xs leading-relaxed text-zinc-300">{explanation.explanation}</span>}
+                          {explanation && <span className="mt-1 block text-xs leading-relaxed text-zinc-300">{explanation.explanation}</span>}
                         {explanation && <span className="mt-1 block text-[11px] leading-relaxed text-zinc-500">Idea: {explanation.threatOrIdea}</span>}
                       </button>
                     );

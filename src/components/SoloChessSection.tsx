@@ -187,6 +187,22 @@ export const SoloChessSection: React.FC<SoloChessSectionProps> = ({
     };
   }, [clearRotationTimers]);
 
+  // Keyboard Left/Right navigation in Solo Chess post-game analysis
+  useEffect(() => {
+    if (phase !== 'analysis') return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        setReviewPlyIndex((i) => Math.max(0, i - 1));
+      } else if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        setReviewPlyIndex((i) => Math.min(moves.length, i + 1));
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [phase, moves.length]);
+
   // Evaluate position on review ply change during post-game analysis
   useEffect(() => {
     if (phase !== 'analysis' || !analysisFens[reviewPlyIndex]) return;
@@ -647,6 +663,8 @@ export const SoloChessSection: React.FC<SoloChessSectionProps> = ({
             flipped={false}
             theme={boardTheme}
             lastMove={activeMove ? { from: activeMove.from, to: activeMove.to } : null}
+            moveClassification={activeClassified?.classification ?? null}
+            showMoveArrow={reviewPlyIndex > 0}
             interactive={false}
           />
         </div>
@@ -706,6 +724,12 @@ export const SoloChessSection: React.FC<SoloChessSectionProps> = ({
 
           {activeExplanation ? (
             <div className="space-y-1.5 text-xs">
+              {activeClassified?.movementDetails && (
+                <div className="font-semibold text-amber-200">
+                  {activeClassified.movementDetails.summaryText}
+                  {activeClassified.openingName ? ` · ${activeClassified.openingName}` : ''}
+                </div>
+              )}
               <div className="font-bold text-amber-300">{activeExplanation.tacticalConcept}</div>
               <p className="text-zinc-200 leading-relaxed">{activeExplanation.explanation}</p>
               <p className="text-cyan-200/80">Idea: {activeExplanation.threatOrIdea}</p>
@@ -782,6 +806,11 @@ export const SoloChessSection: React.FC<SoloChessSectionProps> = ({
                         </span>
                       )}
                     </div>
+                    {classified?.movementDetails && (
+                      <p className="mt-1 text-[11px] font-semibold text-amber-200/90">
+                        {classified.movementDetails.summaryText}
+                      </p>
+                    )}
                     {expl && (
                       <p className="mt-1 text-xs leading-relaxed text-zinc-300">{expl.explanation}</p>
                     )}

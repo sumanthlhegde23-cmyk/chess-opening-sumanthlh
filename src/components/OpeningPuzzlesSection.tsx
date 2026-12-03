@@ -277,6 +277,7 @@ export const OpeningPuzzlesSection: React.FC<OpeningPuzzlesSectionProps> = ({
       try {
         const report = await analyzeMovesWithClassification(inputs, {
           signal: controller.signal,
+          enableBookMoves: false,
           onProgress: (completed, total) => {
             if (!controller.signal.aborted) {
               setPuzzleClassificationProgress({ completed, total });

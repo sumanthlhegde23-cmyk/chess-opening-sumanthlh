@@ -4,15 +4,22 @@ import {
   formatEvalScore,
   PositionEvalResult,
 } from './stockfishService';
+import {
+  describePieceMovement,
+  isOpeningBookMove,
+  MoveMovementDetails,
+} from './openingBook';
 
 export type MoveClassification =
   | 'brilliant'
   | 'great'
   | 'best'
   | 'good'
+  | 'book'
   | 'inaccuracy'
   | 'mistake'
-  | 'blunder';
+  | 'blunder'
+  | 'forced';
 
 export interface MoveClassificationMeta {
   key: MoveClassification;
@@ -24,16 +31,51 @@ export interface MoveClassificationMeta {
   badgeClass: string;
   rowAccentClass: string;
   iconBgClass: string;
+  squareHighlightClass: string;
+  arrowColor: string;
 }
+
+/**
+ * Configurable classification thresholds (centipawn loss & win-probability loss from mover's POV).
+ * Tuned to match Chess.com-style analysis and avoid over-classifying ordinary moves as Best.
+ */
+export const CLASSIFICATION_THRESHOLDS = {
+  bestMaxWinProbLoss: 0.8,
+  bestMaxCpLoss: 8,
+  goodMaxWinProbLoss: 5.0,
+  goodMaxCpLoss: 55,
+  inaccuracyMaxWinProbLoss: 10.5,
+  inaccuracyMaxCpLoss: 120,
+  mistakeMaxWinProbLoss: 19.5,
+  mistakeMaxCpLoss: 250,
+  greatMinSecondBestWpGap: 11.5,
+  greatMinSecondBestCpGap: 125,
+  brilliantMinSecondBestWpGap: 7.0,
+  brilliantMinSecondBestCpGap: 80,
+  maxBookPly: 20, // Opening book moves only apply in the opening phase
+} as const;
 
 export const CLASSIFICATION_ORDER: MoveClassification[] = [
   'brilliant',
   'great',
   'best',
   'good',
+  'book',
   'inaccuracy',
   'mistake',
   'blunder',
+];
+
+export const ALL_CLASSIFICATION_KEYS: MoveClassification[] = [
+  'brilliant',
+  'great',
+  'best',
+  'good',
+  'book',
+  'inaccuracy',
+  'mistake',
+  'blunder',
+  'forced',
 ];
 
 export const CLASSIFICATION_META: Record<MoveClassification, MoveClassificationMeta> = {
@@ -44,42 +86,63 @@ export const CLASSIFICATION_META: Record<MoveClassification, MoveClassificationM
     summaryLabel: 'Brilliant Moves (!!)',
     badgeLabel: 'Brilliant (!!)',
     description: 'An exceptionally strong move involving a difficult tactical idea or sacrifice.',
-    badgeClass: 'bg-cyan-500/20 text-cyan-200 border-cyan-400/60',
+    badgeClass: 'bg-cyan-500/20 text-cyan-200 border-cyan-400/70',
     rowAccentClass: 'text-cyan-300',
-    iconBgClass: 'bg-cyan-500/20 border-cyan-400/50 text-cyan-300',
+    iconBgClass: 'bg-cyan-500 border-cyan-300 text-white',
+    squareHighlightClass: 'bg-cyan-400/55 ring-4 ring-cyan-300 ring-inset',
+    arrowColor: '#22d3ee',
   },
   great: {
     key: 'great',
     label: 'Great',
-    symbol: '!/!',
-    summaryLabel: 'Great Moves (!/!)',
-    badgeLabel: 'Great (!/!)',
+    symbol: '!',
+    summaryLabel: 'Great Moves (!)',
+    badgeLabel: 'Great (!)',
     description: 'An outstanding, critical move that finds a uniquely strong continuation.',
-    badgeClass: 'bg-sky-500/20 text-sky-200 border-sky-400/60',
-    rowAccentClass: 'text-sky-300',
-    iconBgClass: 'bg-sky-500/20 border-sky-400/50 text-sky-300',
+    badgeClass: 'bg-blue-700/30 text-blue-200 border-blue-500/70',
+    rowAccentClass: 'text-blue-300',
+    iconBgClass: 'bg-blue-700 border-blue-400 text-white',
+    squareHighlightClass: 'bg-blue-700/55 ring-4 ring-blue-400 ring-inset',
+    arrowColor: '#2563eb',
   },
   best: {
     key: 'best',
     label: 'Best',
-    symbol: '=',
+    symbol: '★',
     summaryLabel: 'Best Moves',
     badgeLabel: 'Best Move',
     description: "The engine's top move or an equally strong continuation.",
-    badgeClass: 'bg-emerald-500/20 text-emerald-200 border-emerald-400/50',
+    badgeClass: 'bg-emerald-500/20 text-emerald-200 border-emerald-400/60',
     rowAccentClass: 'text-emerald-300',
-    iconBgClass: 'bg-emerald-500/20 border-emerald-400/50 text-emerald-300',
+    iconBgClass: 'bg-emerald-500 border-emerald-300 text-white',
+    squareHighlightClass: 'bg-emerald-500/50 ring-4 ring-emerald-300 ring-inset',
+    arrowColor: '#10b981',
   },
   good: {
     key: 'good',
     label: 'Good',
-    symbol: '',
+    symbol: '✓',
     summaryLabel: 'Good Moves',
     badgeLabel: 'Good Move',
     description: 'A sound move that maintains a reasonable position.',
-    badgeClass: 'bg-lime-500/15 text-lime-200 border-lime-400/40',
+    badgeClass: 'bg-lime-500/15 text-lime-200 border-lime-400/50',
     rowAccentClass: 'text-lime-300',
-    iconBgClass: 'bg-lime-500/15 border-lime-400/40 text-lime-300',
+    iconBgClass: 'bg-green-600/90 border-green-400 text-white',
+    squareHighlightClass: 'bg-lime-500/40 ring-3 ring-lime-300 ring-inset',
+    arrowColor: '#84cc16',
+  },
+  book: {
+    key: 'book',
+    label: 'Book Move',
+    symbol: 'Book',
+    summaryLabel: 'Book Moves',
+    badgeLabel: 'Book Move',
+    description: 'An established opening-theory move recognized in the opening repertoire database.',
+    badgeClass: 'bg-[#8b5a2b]/25 text-amber-200 border-[#a97142]/70',
+    rowAccentClass: 'text-amber-300',
+    iconBgClass: 'bg-[#8b5a2b] border-[#c4925e] text-amber-100',
+    squareHighlightClass: 'bg-[#a97142]/50 ring-4 ring-[#d4a373] ring-inset',
+    arrowColor: '#b07d4f',
   },
   inaccuracy: {
     key: 'inaccuracy',
@@ -88,9 +151,11 @@ export const CLASSIFICATION_META: Record<MoveClassification, MoveClassificationM
     summaryLabel: 'Inaccuracies (?!)',
     badgeLabel: 'Inaccuracy (?!)',
     description: 'A move that slightly worsens the position.',
-    badgeClass: 'bg-amber-500/20 text-amber-200 border-amber-400/50',
-    rowAccentClass: 'text-amber-300',
-    iconBgClass: 'bg-amber-500/20 border-amber-400/50 text-amber-300',
+    badgeClass: 'bg-yellow-500/20 text-yellow-200 border-yellow-400/60',
+    rowAccentClass: 'text-yellow-300',
+    iconBgClass: 'bg-yellow-500 border-yellow-300 text-zinc-950',
+    squareHighlightClass: 'bg-yellow-400/50 ring-4 ring-yellow-300 ring-inset',
+    arrowColor: '#eab308',
   },
   mistake: {
     key: 'mistake',
@@ -99,9 +164,11 @@ export const CLASSIFICATION_META: Record<MoveClassification, MoveClassificationM
     summaryLabel: 'Mistakes (?)',
     badgeLabel: 'Mistake (?)',
     description: 'A move that significantly worsens the position.',
-    badgeClass: 'bg-orange-500/20 text-orange-200 border-orange-400/60',
+    badgeClass: 'bg-orange-500/20 text-orange-200 border-orange-400/70',
     rowAccentClass: 'text-orange-300',
-    iconBgClass: 'bg-orange-500/20 border-orange-400/50 text-orange-300',
+    iconBgClass: 'bg-orange-500 border-orange-300 text-white',
+    squareHighlightClass: 'bg-orange-500/50 ring-4 ring-orange-300 ring-inset',
+    arrowColor: '#f97316',
   },
   blunder: {
     key: 'blunder',
@@ -110,9 +177,24 @@ export const CLASSIFICATION_META: Record<MoveClassification, MoveClassificationM
     summaryLabel: 'Blunders (??)',
     badgeLabel: 'Blunder (??)',
     description: 'A serious error that substantially damages the position.',
-    badgeClass: 'bg-rose-500/20 text-rose-200 border-rose-400/60',
-    rowAccentClass: 'text-rose-300',
-    iconBgClass: 'bg-rose-500/20 border-rose-400/50 text-rose-300',
+    badgeClass: 'bg-red-600/25 text-red-200 border-red-500/70',
+    rowAccentClass: 'text-red-300',
+    iconBgClass: 'bg-red-600 border-red-400 text-white',
+    squareHighlightClass: 'bg-red-600/55 ring-4 ring-red-400 ring-inset',
+    arrowColor: '#ef4444',
+  },
+  forced: {
+    key: 'forced',
+    label: 'Forced',
+    symbol: '→',
+    summaryLabel: 'Forced Moves',
+    badgeLabel: 'Forced Move',
+    description: 'The only legal move available in the position.',
+    badgeClass: 'bg-slate-500/20 text-slate-200 border-slate-400/50',
+    rowAccentClass: 'text-slate-300',
+    iconBgClass: 'bg-slate-600 border-slate-400 text-white',
+    squareHighlightClass: 'bg-slate-400/40 ring-3 ring-slate-300 ring-inset',
+    arrowColor: '#94a3b8',
   },
 };
 
@@ -148,6 +230,8 @@ export interface ClassifiedMoveResult {
   winProbLoss: number; // Mover's perspective (0..100)
   isSacrifice: boolean;
   isOnlyMove: boolean;
+  openingName?: string;
+  movementDetails: MoveMovementDetails;
 }
 
 export interface MoveClassificationSummary {
@@ -166,14 +250,11 @@ const MATERIAL_VALUES: Record<PieceSymbol, number> = {
 
 /**
  * Converts a centipawn/mate evaluation (from the MOVER's perspective) into a 0..100 expected win probability.
- * Uses the standard Lichess/Chess.com logistic curve so errors in equal positions weigh more heavily
- * than minor fluctuations in already-decided (+8 vs +7) positions.
  */
 export function evalToWinProbability(evalMoverCp: number, mateMover?: number): number {
   if (mateMover !== undefined) {
     if (mateMover > 0) return 100;
     if (mateMover < 0) return 0;
-    // mate === 0 means checkmate is already on the board
     return evalMoverCp >= 0 ? 100 : 0;
   }
   const clamped = Math.max(-1200, Math.min(1200, evalMoverCp));
@@ -181,10 +262,7 @@ export function evalToWinProbability(evalMoverCp: number, mateMover?: number): n
 }
 
 /**
- * Checks whether a move involves a genuine tactical sacrifice:
- * - Placing a non-pawn piece (or high-value piece) on an attacked square where it is undefended or
- *   attacked by a lower-value piece, OR capturing a lower-value piece on a defended square, OR
- *   leaving a valuable piece en prise while launching a stronger tactical threat.
+ * Checks whether a move involves a genuine tactical sacrifice.
  */
 function detectTacticalSacrifice(
   fenBefore: string,
@@ -203,12 +281,10 @@ function detectTacticalSacrifice(
     const movedVal = MATERIAL_VALUES[move.piece];
     const capturedVal = move.captured ? MATERIAL_VALUES[move.captured] : 0;
 
-    // 1. Moved piece (minor/rook/queen) lands on a square attacked by opponent
     if (movedVal >= 3) {
       const oppAttackers = before.attackers(move.to as Square, oppColor);
       if (oppAttackers.length > 0) {
         const ownDefenders = before.attackers(move.to as Square, moverColor);
-        // Find cheapest opponent attacker
         let cheapestAttackerVal = 99;
         for (const sq of oppAttackers) {
           const p = before.get(sq);
@@ -218,23 +294,18 @@ function detectTacticalSacrifice(
           }
         }
 
-        // Undefended piece placed en prise (and not simply capturing equal/greater material)
         if (ownDefenders.length === 0 && capturedVal < movedVal) {
           return true;
         }
-        // Defended piece offered to a lower-value attacker (e.g., Rook/Queen/Knight to pawn or minor)
         if (cheapestAttackerVal < movedVal && capturedVal < movedVal - 1) {
           return true;
         }
-        // Exchange or queen sacrifice capture on a defended square (e.g., Rxe6, Qxf7+, Bxh7+)
         if (capturedVal > 0 && movedVal >= capturedVal + 2) {
           return true;
         }
       }
     }
 
-    // 2. Check if the move leaves another valuable piece (minor/rook/queen) newly undefended & attacked
-    //    (e.g., ignoring a threat on a piece to play a stronger tactical counter-blow)
     const boardBefore = new Chess(fenBefore);
     const squares = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
     for (let r = 1; r <= 8; r++) {
@@ -263,7 +334,6 @@ function detectTacticalSacrifice(
 
 /**
  * Pure classification function given pre-move and post-move engine evaluations.
- * Exported directly so it can be unit-tested on exact edge cases.
  */
 export function classifyMoveFromEvaluations(params: {
   fenBefore: string;
@@ -274,6 +344,7 @@ export function classifyMoveFromEvaluations(params: {
   moverColor: Color;
   evalBefore: PositionEvalResult;
   evalAfter: PositionEvalResult;
+  isBookMove?: boolean;
 }): {
   classification: MoveClassification;
   evalLossCp: number;
@@ -281,10 +352,41 @@ export function classifyMoveFromEvaluations(params: {
   isSacrifice: boolean;
   isOnlyMove: boolean;
 } {
-  const { fenBefore, fenAfter, san, from, to, moverColor, evalBefore, evalAfter } = params;
+  const {
+    fenBefore,
+    fenAfter,
+    san,
+    from,
+    to,
+    moverColor,
+    evalBefore,
+    evalAfter,
+    isBookMove = false,
+  } = params;
   const sign = moverColor === 'w' ? 1 : -1;
 
-  // Check if the played move immediately delivered checkmate
+  // 0. Book Move (genuine opening repertoire move — separate from Best Move!)
+  if (isBookMove) {
+    return {
+      classification: 'book',
+      evalLossCp: 0,
+      winProbLoss: 0,
+      isSacrifice: false,
+      isOnlyMove: false,
+    };
+  }
+
+  // Forced move (only 1 legal move)
+  if (evalBefore.legalMoveCount <= 1) {
+    return {
+      classification: 'forced',
+      evalLossCp: 0,
+      winProbLoss: 0,
+      isSacrifice: false,
+      isOnlyMove: false,
+    };
+  }
+
   let deliveredCheckmate = false;
   try {
     const afterChess = new Chess(fenAfter);
@@ -305,12 +407,33 @@ export function classifyMoveFromEvaluations(params: {
   const bestEvalMoverCp = evalBefore.evalCp * sign;
   const bestMateMover = evalBefore.mate !== undefined ? evalBefore.mate * sign : undefined;
 
+  // Gap between best move and 2nd-best move (from mover's perspective)
+  let secondBestEvalMoverCp: number | undefined;
+  let secondBestMateMover: number | undefined;
+  let secondBestWpGap = 0;
+  let secondBestCpGap = 0;
+  let secondBestMates = false;
+
+  const wpBefore = evalToWinProbability(bestEvalMoverCp, bestMateMover);
+
+  if (evalBefore.secondBestMove) {
+    secondBestEvalMoverCp = evalBefore.secondBestMove.scoreCp * sign;
+    secondBestMateMover =
+      evalBefore.secondBestMove.mate !== undefined
+        ? evalBefore.secondBestMove.mate * sign
+        : undefined;
+    const wpSecond = evalToWinProbability(secondBestEvalMoverCp, secondBestMateMover);
+    secondBestWpGap = Math.max(0, wpBefore - wpSecond);
+    secondBestCpGap = Math.max(0, bestEvalMoverCp - secondBestEvalMoverCp);
+    secondBestMates = secondBestMateMover !== undefined && secondBestMateMover > 0;
+  }
+
   // When alphaBeta fallback evaluated all candidate moves at the exact same search depth,
-  // use the apples-to-apples score for the played move to avoid horizon-depth artifacts.
+  // use the apples-to-apples score for the played move.
   const sameDepthPlayed =
     evalBefore.source === 'alphabeta' ? evalBefore.moveScores?.[san] : undefined;
 
-  const afterEvalMoverCp = deliveredCheckmate
+  let afterEvalMoverCp = deliveredCheckmate
     ? 10000
     : sameDepthPlayed
     ? sameDepthPlayed.scoreCp * sign
@@ -325,52 +448,37 @@ export function classifyMoveFromEvaluations(params: {
     ? evalAfter.mate * sign
     : undefined;
 
-  const wpBefore = evalToWinProbability(bestEvalMoverCp, bestMateMover);
+  // CRITICAL ANTI-NOISE CLAMP:
+  // If the played move is NOT the engine's #1 best move and MultiPV found a #2 move,
+  // by definition no non-#1 move can score higher than the #2 move at fenBefore.
+  // Clamping prevents 1-ply horizon noise from falsely labeling non-best moves as "Best Move"!
+  if (
+    !isExactBestMove &&
+    !deliveredCheckmate &&
+    secondBestEvalMoverCp !== undefined &&
+    afterMateMover === undefined
+  ) {
+    afterEvalMoverCp = Math.min(afterEvalMoverCp, secondBestEvalMoverCp);
+  }
+
   const wpAfter = evalToWinProbability(afterEvalMoverCp, afterMateMover);
 
-  // Eliminate minor search-horizon noise when the player played the engine's exact top move
   const rawEvalLossCp = Math.max(0, bestEvalMoverCp - afterEvalMoverCp);
   const rawWinProbLoss = Math.max(0, wpBefore - wpAfter);
 
   const evalLossCp = isExactBestMove || deliveredCheckmate ? 0 : rawEvalLossCp;
   const winProbLoss = isExactBestMove || deliveredCheckmate ? 0 : rawWinProbLoss;
 
-  // Forced move (only 1 legal move)
-  if (evalBefore.legalMoveCount <= 1) {
-    return {
-      classification: 'best',
-      evalLossCp: 0,
-      winProbLoss: 0,
-      isSacrifice: false,
-      isOnlyMove: false,
-    };
-  }
-
-  // Gap between best move and 2nd-best move (from mover's perspective)
-  let secondBestWpGap = 0;
-  let secondBestCpGap = 0;
-  let secondBestMates = false;
-
-  if (evalBefore.secondBestMove) {
-    const secondEvalMoverCp = evalBefore.secondBestMove.scoreCp * sign;
-    const secondMateMover =
-      evalBefore.secondBestMove.mate !== undefined
-        ? evalBefore.secondBestMove.mate * sign
-        : undefined;
-    const wpSecond = evalToWinProbability(secondEvalMoverCp, secondMateMover);
-    secondBestWpGap = Math.max(0, wpBefore - wpSecond);
-    secondBestCpGap = Math.max(0, bestEvalMoverCp - secondEvalMoverCp);
-    secondBestMates = secondMateMover !== undefined && secondMateMover > 0;
-  }
-
   const isSacrifice = detectTacticalSacrifice(fenBefore, san, moverColor);
   const isUniqueMateFind =
     (deliveredCheckmate || (afterMateMover !== undefined && afterMateMover > 0)) &&
     !secondBestMates;
   const isOnlyMove =
-    isUniqueMateFind || secondBestWpGap >= 11.0 || secondBestCpGap >= 120;
+    isUniqueMateFind ||
+    secondBestWpGap >= CLASSIFICATION_THRESHOLDS.greatMinSecondBestWpGap ||
+    secondBestCpGap >= CLASSIFICATION_THRESHOLDS.greatMinSecondBestCpGap;
 
-  // 1. Check for critical mate blunders / mistakes first
+  // 1. Critical mate blunders / mistakes
   const wasGettingMated = bestMateMover !== undefined && bestMateMover < 0;
   const isNowGettingMated = afterMateMover !== undefined && afterMateMover < 0;
 
@@ -388,22 +496,10 @@ export function classifyMoveFromEvaluations(params: {
   const stillHasForcedMate = afterMateMover !== undefined && afterMateMover > 0;
   if (hadForcedMate && !stillHasForcedMate) {
     if (afterEvalMoverCp < -80) {
-      return {
-        classification: 'blunder',
-        evalLossCp,
-        winProbLoss,
-        isSacrifice,
-        isOnlyMove: false,
-      };
+      return { classification: 'blunder', evalLossCp, winProbLoss, isSacrifice, isOnlyMove: false };
     }
     if (afterEvalMoverCp < 180) {
-      return {
-        classification: 'mistake',
-        evalLossCp,
-        winProbLoss,
-        isSacrifice,
-        isOnlyMove: false,
-      };
+      return { classification: 'mistake', evalLossCp, winProbLoss, isSacrifice, isOnlyMove: false };
     }
     if (afterEvalMoverCp < 400) {
       return {
@@ -414,28 +510,24 @@ export function classifyMoveFromEvaluations(params: {
         isOnlyMove: false,
       };
     }
-    return {
-      classification: 'good',
-      evalLossCp,
-      winProbLoss,
-      isSacrifice,
-      isOnlyMove: false,
-    };
+    return { classification: 'good', evalLossCp, winProbLoss, isSacrifice, isOnlyMove: false };
   }
 
-  // 2. Top-move / equal-to-best tier (Brilliant / Great / Best)
+  // 2. Top-move tier (Brilliant / Great / Best)
+  // Strict tolerance so ordinary moves that drop 10-50cp are classified as Good, NOT Best!
   const isTopMoveQuality =
-    isExactBestMove || deliveredCheckmate || (winProbLoss <= 2.0 && evalLossCp <= 18);
+    isExactBestMove ||
+    deliveredCheckmate ||
+    (winProbLoss <= CLASSIFICATION_THRESHOLDS.bestMaxWinProbLoss &&
+      evalLossCp <= CLASSIFICATION_THRESHOLDS.bestMaxCpLoss);
 
   if (isTopMoveQuality) {
-    // BRILLIANT (!!):
-    // Genuine tactical sacrifice that maintains/improves a strong position,
-    // is meaningfully better than alternatives, and is not trivially already +10 winning
-    // (unless it sacrifices to deliver/force checkmate).
     const brilliantEvalFloor = wpAfter >= 42 || afterEvalMoverCp >= -40;
     const notAlreadyTrivial = wpBefore < 95 || isUniqueMateFind;
     const hasTacticalSeparation =
-      isUniqueMateFind || secondBestWpGap >= 6.5 || secondBestCpGap >= 75;
+      isUniqueMateFind ||
+      secondBestWpGap >= CLASSIFICATION_THRESHOLDS.brilliantMinSecondBestWpGap ||
+      secondBestCpGap >= CLASSIFICATION_THRESHOLDS.brilliantMinSecondBestCpGap;
 
     if (isSacrifice && brilliantEvalFloor && notAlreadyTrivial && hasTacticalSeparation) {
       return {
@@ -447,9 +539,6 @@ export function classifyMoveFromEvaluations(params: {
       };
     }
 
-    // GREAT (!/!):
-    // Uniquely strong move where alternatives drop off substantially (only-move / critical find)
-    // in a non-dead-lost and non-trivially-decided position.
     const greatEvalRange = wpAfter >= 35 && (wpBefore < 95 || isUniqueMateFind);
     if (isOnlyMove && greatEvalRange) {
       return {
@@ -470,10 +559,10 @@ export function classifyMoveFromEvaluations(params: {
     };
   }
 
-  // 3. Sound / Good move
-  // Also protect already-crushing positions (e.g. +8 -> +6.5) from harsh inaccuracy labels
+  // 3. Good move (reasonable move that is not the engine's #1 choice)
   if (
-    (winProbLoss <= 5.5 && evalLossCp <= 65) ||
+    (winProbLoss <= CLASSIFICATION_THRESHOLDS.goodMaxWinProbLoss &&
+      evalLossCp <= CLASSIFICATION_THRESHOLDS.goodMaxCpLoss) ||
     (wpBefore >= 92 && wpAfter >= 88)
   ) {
     return {
@@ -486,7 +575,10 @@ export function classifyMoveFromEvaluations(params: {
   }
 
   // 4. Inaccuracy (?!)
-  if (winProbLoss <= 11.5 && evalLossCp <= 135) {
+  if (
+    winProbLoss <= CLASSIFICATION_THRESHOLDS.inaccuracyMaxWinProbLoss &&
+    evalLossCp <= CLASSIFICATION_THRESHOLDS.inaccuracyMaxCpLoss
+  ) {
     return {
       classification: 'inaccuracy',
       evalLossCp,
@@ -497,7 +589,10 @@ export function classifyMoveFromEvaluations(params: {
   }
 
   // 5. Mistake (?)
-  if (winProbLoss <= 21.0 && evalLossCp <= 280) {
+  if (
+    winProbLoss <= CLASSIFICATION_THRESHOLDS.mistakeMaxWinProbLoss &&
+    evalLossCp <= CLASSIFICATION_THRESHOLDS.mistakeMaxCpLoss
+  ) {
     return {
       classification: 'mistake',
       evalLossCp,
@@ -517,24 +612,30 @@ export function classifyMoveFromEvaluations(params: {
   };
 }
 
-/**
- * Summarizes classifications strictly for human user moves.
- * Guarantees that sum(all 7 categories) === totalUserMoves and engine moves are excluded.
- */
-export function summarizeUserClassifications(
-  classifiedMoves: ClassifiedMoveResult[]
-): MoveClassificationSummary {
-  const counts: Record<MoveClassification, number> = {
+function createEmptyCounts(): Record<MoveClassification, number> {
+  return {
     brilliant: 0,
     great: 0,
     best: 0,
     good: 0,
+    book: 0,
     inaccuracy: 0,
     mistake: 0,
     blunder: 0,
+    forced: 0,
   };
+}
 
+/**
+ * Summarizes classifications strictly for human user moves.
+ * Book Moves remain completely separate from Best Moves and no move is ever double-counted.
+ */
+export function summarizeUserClassifications(
+  classifiedMoves: ClassifiedMoveResult[]
+): MoveClassificationSummary {
+  const counts = createEmptyCounts();
   let totalUserMoves = 0;
+
   for (const move of classifiedMoves) {
     if (!move.isUserMove) continue;
     counts[move.classification] += 1;
@@ -545,25 +646,15 @@ export function summarizeUserClassifications(
 }
 
 /**
- * Summarizes classifications strictly for a single colour ('w' or 'b').
- * Used by local two-player modes (Solo Chess) so Player 1 and Player 2 each get
- * independent, non-combined statistics from the exact same classified move list.
+ * Summarizes classifications strictly for a single colour ('w' or 'b') — used in Solo Chess.
  */
 export function summarizeClassificationsByColor(
   classifiedMoves: ClassifiedMoveResult[],
   color: Color
 ): MoveClassificationSummary {
-  const counts: Record<MoveClassification, number> = {
-    brilliant: 0,
-    great: 0,
-    best: 0,
-    good: 0,
-    inaccuracy: 0,
-    mistake: 0,
-    blunder: 0,
-  };
-
+  const counts = createEmptyCounts();
   let totalUserMoves = 0;
+
   for (const move of classifiedMoves) {
     if (move.color !== color) continue;
     counts[move.classification] += 1;
@@ -574,9 +665,8 @@ export function summarizeClassificationsByColor(
 }
 
 /**
- * Shared game/puzzle move analysis pipeline.
- * Reuses cached FEN evaluations across adjacent plies so a N-move game only runs N+1 evaluations.
- * Yields between moves so the UI stays responsive and reports progress.
+ * Shared game/puzzle move analysis pipeline with genuine opening-book detection,
+ * piece movement metadata, and accurate MultiPV engine classification.
  */
 export async function analyzeMovesWithClassification(
   moves: MoveToClassifyInput[],
@@ -586,6 +676,7 @@ export async function analyzeMovesWithClassification(
     movetimeMs?: number;
     depth?: number;
     useWorker?: boolean;
+    enableBookMoves?: boolean;
   } = {}
 ): Promise<{
   moves: ClassifiedMoveResult[];
@@ -593,6 +684,8 @@ export async function analyzeMovesWithClassification(
 }> {
   const results: ClassifiedMoveResult[] = [];
   const total = moves.length;
+  const bookEnabled = options.enableBookMoves !== false;
+  let leftOpeningBook = false;
 
   for (let i = 0; i < moves.length; i++) {
     if (options.signal?.aborted) {
@@ -600,8 +693,28 @@ export async function analyzeMovesWithClassification(
     }
 
     const item = moves[i];
+    const movementDetails = describePieceMovement(item.fenBefore, item.san, item.from, item.to);
+
+    // Check genuine opening book (supports variations & transpositions; stops once out of book)
+    let isBook = false;
+    let openingName: string | undefined;
+    if (bookEnabled && item.ply <= CLASSIFICATION_THRESHOLDS.maxBookPly) {
+      const lookup = isOpeningBookMove(item.fenBefore, item.san, item.fenAfter);
+      if (lookup.isBook && !leftOpeningBook) {
+        isBook = true;
+        openingName = lookup.openingName;
+      } else if (lookup.isBook && leftOpeningBook && item.ply <= 12) {
+        // Genuine early opening transposition back into known book theory
+        isBook = true;
+        openingName = lookup.openingName;
+        leftOpeningBook = false;
+      } else {
+        leftOpeningBook = true;
+      }
+    }
+
     const evalBefore = await evaluatePositionTopMoves(item.fenBefore, {
-      movetimeMs: options.movetimeMs,
+      movetimeMs: options.movetimeMs ?? 150,
       depth: options.depth,
       useWorker: options.useWorker,
     });
@@ -611,7 +724,7 @@ export async function analyzeMovesWithClassification(
     }
 
     const evalAfter = await evaluatePositionTopMoves(item.fenAfter, {
-      movetimeMs: options.movetimeMs,
+      movetimeMs: options.movetimeMs ?? 150,
       depth: options.depth,
       useWorker: options.useWorker,
     });
@@ -625,6 +738,7 @@ export async function analyzeMovesWithClassification(
       moverColor: item.color,
       evalBefore,
       evalAfter,
+      isBookMove: isBook,
     });
 
     results.push({
@@ -632,8 +746,8 @@ export async function analyzeMovesWithClassification(
       moveNumber: item.moveNumber,
       color: item.color,
       san: item.san,
-      from: item.from,
-      to: item.to,
+      from: movementDetails.from,
+      to: movementDetails.to,
       fenBefore: item.fenBefore,
       fenAfter: item.fenAfter,
       isUserMove: item.isUserMove,
@@ -647,6 +761,8 @@ export async function analyzeMovesWithClassification(
       winProbLoss: classified.winProbLoss,
       isSacrifice: classified.isSacrifice,
       isOnlyMove: classified.isOnlyMove,
+      openingName,
+      movementDetails,
     });
 
     options.onProgress?.(i + 1, total);

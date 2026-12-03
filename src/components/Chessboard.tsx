@@ -7,12 +7,19 @@ import {
   isLegalPromotionMove,
   useChessboardDrag,
 } from '../utils/boardDrag';
+import {
+  CLASSIFICATION_META,
+  MoveClassification,
+} from '../utils/moveClassifier';
+import { MoveClassificationIcon } from './MoveClassificationSummaryTable';
 
 interface ChessboardProps {
   fen: string;
   flipped?: boolean;
   theme?: string;
   lastMove?: { from: string; to: string } | null;
+  moveClassification?: MoveClassification | null;
+  showMoveArrow?: boolean;
   interactive?: boolean;
   trainingMode?: boolean;
   expectedNextMove?: string; // SAN e.g. "Nf3"
@@ -22,11 +29,24 @@ interface ChessboardProps {
 
 const PROMOTION_PIECES: PieceSymbol[] = ['q', 'r', 'b', 'n'];
 
+function squareToPercentCenter(square: string, flipped: boolean): { x: number; y: number } {
+  const fileIdx = square.charCodeAt(0) - 97;
+  const rankIdx = 8 - parseInt(square[1], 10);
+  const col = flipped ? 7 - fileIdx : fileIdx;
+  const row = flipped ? 7 - rankIdx : rankIdx;
+  return {
+    x: (col + 0.5) * 12.5,
+    y: (row + 0.5) * 12.5,
+  };
+}
+
 export const Chessboard: React.FC<ChessboardProps> = ({
   fen,
   flipped = false,
   theme = 'emerald',
   lastMove = null,
+  moveClassification = null,
+  showMoveArrow = false,
   interactive = true,
   trainingMode = false,
   expectedNextMove,
@@ -122,12 +142,16 @@ export const Chessboard: React.FC<ChessboardProps> = ({
         chessAudio.playMove();
       }
 
-      if (isCorrect) {
-        setFeedbackEffect('success');
-        setTimeout(() => setFeedbackEffect(null), 600);
-      } else {
-        setFeedbackEffect('deviation');
-        setTimeout(() => setFeedbackEffect(null), 700);
+      // Only display "Correct Move!" / "Alternative Move" feedback during explicit guided training mode
+      // Never spam "Correct Move!" on every ordinary move in Solo Chess or free play
+      if (trainingMode && expectedNextMove) {
+        if (isCorrect) {
+          setFeedbackEffect('success');
+          setTimeout(() => setFeedbackEffect(null), 600);
+        } else {
+          setFeedbackEffect('deviation');
+          setTimeout(() => setFeedbackEffect(null), 700);
+        }
       }
 
       if (onMoveAttempt) {
@@ -138,7 +162,7 @@ export const Chessboard: React.FC<ChessboardProps> = ({
       setPendingPromotion(null);
       return true;
     },
-    [interactive, chessInstance, fen, turn, expectedNextMove, onMoveAttempt]
+    [interactive, chessInstance, fen, turn, trainingMode, expectedNextMove, onMoveAttempt]
   );
 
   const canDragPiece = useCallback(
@@ -240,11 +264,23 @@ export const Chessboard: React.FC<ChessboardProps> = ({
 
             const isSelected = selectedSquare === square;
             const isLegalDest = legalDestinations.includes(square);
-            const isLastMoveSquare = lastMove && (lastMove.from === square || lastMove.to === square);
+            const isLastMoveFrom = lastMove?.from === square;
+            const isLastMoveTo = lastMove?.to === square;
+            const isLastMoveSquare = isLastMoveFrom || isLastMoveTo;
             const isKingInCheck = kingInCheckSquare === square;
             const isBeingDragged = dragState?.from === square;
             const isDragHover =
               dragState && !dragState.isReturning && dragState.hoverSquare === square;
+
+            // Classification-aware square highlights during analysis
+            const moveHighlightClass =
+              isLastMoveTo && moveClassification
+                ? CLASSIFICATION_META[moveClassification].squareHighlightClass
+                : isLastMoveFrom && (moveClassification || showMoveArrow)
+                ? 'bg-amber-400/35 ring-2 ring-amber-300/80 ring-inset'
+                : isLastMoveSquare
+                ? currentTheme.highlightSquare
+                : '';
 
             // Base square background (transparent if wood image board, otherwise solid theme color)
             const squareBaseBg = currentTheme.boardImage
@@ -271,14 +307,23 @@ export const Chessboard: React.FC<ChessboardProps> = ({
                     handlePiecePointerDown(e, square, piece);
                   }
                 }}
-                className={`relative w-full h-full flex items-center justify-center cursor-pointer transition-colors duration-150 ${squareBaseBg} ${
-                  isLastMoveSquare ? currentTheme.highlightSquare : ''
-                } ${isSelected ? currentTheme.selectSquare : ''} ${
+                className={`relative w-full h-full flex items-center justify-center cursor-pointer transition-colors duration-150 ${squareBaseBg} ${moveHighlightClass} ${
+                  isSelected ? currentTheme.selectSquare : ''
+                } ${
                   isDragHover ? 'ring-3 ring-amber-300/90 ring-inset' : ''
                 } ${
                   isKingInCheck ? 'bg-red-500/60 ring-4 ring-red-600 ring-inset' : ''
                 }`}
               >
+                {/* Destination Square Classification Badge (Chess.com style) */}
+                {isLastMoveTo && moveClassification && (
+                  <div
+                    data-testid="square-classification-badge"
+                    className="pointer-events-none absolute -top-0.5 -right-0.5 z-30 drop-shadow-[0_2px_4px_rgba(0,0,0,0.65)]"
+                  >
+                    <MoveClassificationIcon classification={moveClassification} size="sm" />
+                  </div>
+                )}
                 {/* Legal destination indicators */}
                 {isLegalDest && (
                   <div
@@ -323,6 +368,63 @@ export const Chessboard: React.FC<ChessboardProps> = ({
           })
         )}
       </div>
+
+      {/* Directional Piece Movement Arrow Overlay (origin -> destination) */}
+      {showMoveArrow && lastMove && lastMove.from !== lastMove.to && (() => {
+        const fromPt = squareToPercentCenter(lastMove.from, flipped);
+        const toPt = squareToPercentCenter(lastMove.to, flipped);
+        const dx = toPt.x - fromPt.x;
+        const dy = toPt.y - fromPt.y;
+        const len = Math.hypot(dx, dy) || 1;
+        const shortenEnd = 3.2;
+        const endX = toPt.x - (dx / len) * shortenEnd;
+        const endY = toPt.y - (dy / len) * shortenEnd;
+        const arrowColor = moveClassification
+          ? CLASSIFICATION_META[moveClassification].arrowColor
+          : '#f59e0b';
+        return (
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 100 100"
+            className="pointer-events-none absolute inset-0 z-20 h-full w-full"
+          >
+            <defs>
+              <marker
+                id="analysis-move-arrowhead"
+                markerWidth="4.2"
+                markerHeight="4.2"
+                refX="2.2"
+                refY="2.1"
+                orient="auto"
+              >
+                <polygon points="0 0, 4.2 2.1, 0 4.2" fill={arrowColor} fillOpacity="0.92" />
+              </marker>
+            </defs>
+            <line
+              x1={fromPt.x}
+              y1={fromPt.y}
+              x2={endX}
+              y2={endY}
+              stroke={arrowColor}
+              strokeOpacity="0.88"
+              strokeWidth="2.1"
+              strokeLinecap="round"
+              markerEnd="url(#analysis-move-arrowhead)"
+            />
+          </svg>
+        );
+      })()}
+
+      {/* Top-Right Book Move Indicator on the Chessboard */}
+      {moveClassification === 'book' && (
+        <div
+          data-testid="board-book-move-indicator"
+          className="pointer-events-none absolute right-2 top-2 z-30 inline-flex items-center gap-1.5 rounded-full border border-[#c4925e]/80 bg-[#3d2612]/90 px-2.5 py-1 text-[11px] font-bold text-amber-100 shadow-lg backdrop-blur-xs"
+        >
+          <MoveClassificationIcon classification="book" size="xs" />
+          <span>Book Move</span>
+        </div>
+      )}
 
       {/* Chess.com-style Floating Dragged Piece Layer */}
       {dragState && (
