@@ -28,7 +28,7 @@ import { StreakRewardModal, DailyReward } from './components/StreakRewardModal';
 import { VariationUnlockModal } from './components/VariationUnlockModal';
 import { OnlineChessGameModal } from './components/OnlineChessGameModal';
 import { CelebrationOverlay } from './components/CelebrationOverlay';
-import { markVariationCompleted } from './utils/celebrationHelpers';
+import { getCompletedVariationIds, markVariationCompleted } from './utils/celebrationHelpers';
 import { loadUserProfile, saveUserProfile, UserProfile } from './utils/userProfile';
 import { calculateStreakUpdate, StreakData, saveStreakData } from './utils/streakManager';
 import {
@@ -127,6 +127,9 @@ export default function App() {
   const [dailyReward, setDailyReward] = useState<DailyReward | null>(null);
   const [isVariationUnlocksOpen, setIsVariationUnlocksOpen] = useState(false);
   const [isOnlineChessGameOpen, setIsOnlineChessGameOpen] = useState(false);
+  const [completedVariationIds, setCompletedVariationIds] = useState<string[]>(() =>
+    getCompletedVariationIds()
+  );
   const [variationCelebration, setVariationCelebration] = useState<{
     openingName: string;
     variationName: string;
@@ -846,6 +849,7 @@ export default function App() {
     if (currentMoveIndex === currentVariation.moves.length - 1) {
       const isFirstCompletion = markVariationCompleted(currentVariation.id);
       if (isFirstCompletion) {
+        setCompletedVariationIds(getCompletedVariationIds());
         setVariationCelebration({
           openingName: currentOpening.name,
           variationName: currentVariation.name,
@@ -1198,6 +1202,7 @@ export default function App() {
             openings={openings}
             userPlan={paidPlanTier}
             isOwner={isOwner}
+            completedVariationIds={completedVariationIds}
             onBack={() => navigateToScreen('home')}
             onSelectOpening={handleSelectOpening}
           />
@@ -1211,6 +1216,7 @@ export default function App() {
             isOwner={isOwner}
             totalPoints={userProfile.totalPoints}
             unlockedVariationIds={userProfile.unlockedVariationIds}
+            completedVariationIds={completedVariationIds}
             onBack={() => navigateToScreen('openings')}
             onOpenVariation={handleOpenVariation}
             onLockedVariationClick={handleLockedVariationClick}

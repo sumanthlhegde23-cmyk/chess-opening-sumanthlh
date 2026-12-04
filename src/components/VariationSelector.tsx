@@ -12,6 +12,7 @@ interface VariationSelectorProps {
   userPlan: PaidPlanTier;
   totalPoints?: number;
   unlockedVariationIds?: string[];
+  completedVariationIds?: string[];
   isOwner?: boolean;
   onLockedVariationClick: (variation: Variation, index: number) => void;
 }
@@ -25,6 +26,7 @@ export const VariationSelector: React.FC<VariationSelectorProps> = ({
   userPlan,
   totalPoints = 0,
   unlockedVariationIds = [],
+  completedVariationIds = [],
   isOwner = false,
   onLockedVariationClick,
 }) => {
@@ -57,6 +59,7 @@ export const VariationSelector: React.FC<VariationSelectorProps> = ({
       <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-2">
         {variations.map((v, idx) => {
           const isSelected = v.id === selectedVariationId;
+          const isCompleted = completedVariationIds.includes(v.id);
           const locked = isVariationLocked(idx, userPlan, isOwner, openingId) && !unlockedVariationIds.includes(v.id);
           const pointCost = v.pointUnlockCost || 100;
           const canUnlockWithPoints = locked && v.isPointUnlockable !== false && totalPoints >= pointCost;
@@ -113,6 +116,14 @@ export const VariationSelector: React.FC<VariationSelectorProps> = ({
                   <span className="text-amber-400/90 text-[10px] font-medium flex items-center gap-0.5">
                     {canUnlockWithPoints ? <Sparkles className="w-2.5 h-2.5" /> : <Lock className="w-2.5 h-2.5" />}
                     {canUnlockWithPoints ? `Unlock · ${pointCost} pts` : 'Locked'}
+                  </span>
+                ) : isCompleted ? (
+                  <span
+                    data-testid={`variation-completed-${v.id}`}
+                    className="inline-flex items-center gap-1.5 font-bold text-emerald-300"
+                  >
+                    <span className="h-2 w-2 rounded-full bg-emerald-400 shadow-[0_0_6px_rgba(52,211,153,0.85)]" />
+                    <span>Completed</span>
                   </span>
                 ) : (
                   <span className="font-mono text-zinc-400 truncate max-w-[60px]">

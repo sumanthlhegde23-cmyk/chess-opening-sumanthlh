@@ -8,6 +8,8 @@ interface AllOpeningsScreenProps {
   openings: Opening[];
   userPlan: PaidPlanTier;
   isOwner: boolean;
+  totalPoints?: number;
+  completedVariationIds?: string[];
   onBack: () => void;
   onSelectOpening: (openingId: string) => void;
 }
@@ -16,7 +18,7 @@ export const AllOpeningsScreen: React.FC<AllOpeningsScreenProps> = ({
   openings,
   userPlan,
   isOwner,
-  totalPoints,
+  completedVariationIds = [],
   onBack,
   onSelectOpening,
 }) => {
@@ -63,6 +65,9 @@ export const AllOpeningsScreen: React.FC<AllOpeningsScreenProps> = ({
             isVariationLocked(index, userPlan, isOwner, opening.id)
           ).length;
           const classification = getOpeningClassification(opening.id);
+          const isOpeningCompleted =
+            opening.variations.length > 0 &&
+            opening.variations.every((variation) => completedVariationIds.includes(variation.id));
           return (
             <button key={opening.id} type="button" onClick={() => onSelectOpening(opening.id)} className="group flex min-h-36 flex-col justify-between rounded-2xl border border-zinc-800 bg-gradient-to-br from-[#1b2022] to-[#14171d] p-4 text-left transition hover:-translate-y-0.5 hover:border-amber-500/50 hover:shadow-xl hover:shadow-black/25">
               <div className="flex items-start justify-between gap-3">
@@ -81,7 +86,15 @@ export const AllOpeningsScreen: React.FC<AllOpeningsScreenProps> = ({
               </div>
               <div className="mt-4 flex items-center justify-between border-t border-zinc-800 pt-3 text-[11px]">
                 <span className="flex items-center gap-1.5 text-zinc-400"><BookOpen className="h-3.5 w-3.5 text-amber-400" />{opening.variations.length} variations</span>
-                {openingLocked ? (
+                {isOpeningCompleted ? (
+                  <span
+                    data-testid={`opening-completed-${opening.id}`}
+                    className="inline-flex items-center gap-1.5 font-bold text-emerald-300"
+                  >
+                    <span className="h-2 w-2 rounded-full bg-emerald-400 shadow-[0_0_6px_rgba(52,211,153,0.85)]" />
+                    <span>Completed</span>
+                  </span>
+                ) : openingLocked ? (
                   <span className="flex items-center gap-1 font-bold text-amber-300"><Lock className="h-3 w-3" /> Opening reserved</span>
                 ) : restrictedVariations ? (
                   <span className="flex items-center gap-1 font-semibold text-amber-300"><Crown className="h-3 w-3" /> {restrictedVariations} lines restricted</span>
@@ -105,6 +118,7 @@ interface OpeningVariationsScreenProps {
   isOwner: boolean;
   totalPoints: number;
   unlockedVariationIds: string[];
+  completedVariationIds?: string[];
   onBack: () => void;
   onOpenVariation: (variationId: string) => void;
   onLockedVariationClick: (variation: Variation, index: number) => void;
@@ -117,6 +131,7 @@ export const OpeningVariationsScreen: React.FC<OpeningVariationsScreenProps> = (
   isOwner,
   totalPoints,
   unlockedVariationIds,
+  completedVariationIds = [],
   onBack,
   onOpenVariation,
   onLockedVariationClick,
@@ -152,6 +167,7 @@ export const OpeningVariationsScreen: React.FC<OpeningVariationsScreenProps> = (
         userPlan={userPlan}
         isOwner={isOwner}
         unlockedVariationIds={unlockedVariationIds}
+        completedVariationIds={completedVariationIds}
         totalPoints={totalPoints}
         onLockedVariationClick={onLockedVariationClick}
       />
