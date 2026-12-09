@@ -11,8 +11,17 @@ import {
   AlertCircle,
   HelpCircle,
   ShieldCheck,
-  ChevronDown
+  ChevronDown,
+  Upload,
+  FileText,
 } from 'lucide-react';
+import { isLikelyPgn, parsePgnGame, ParsedPgnGame } from '../utils/pgnParser';
+import { analyzeMovesWithClassification, MoveToClassifyInput } from '../utils/moveClassifier';
+import {
+  buildFullGameAnalysisReport,
+  formatEngineReportForChat,
+  FullGameAnalysisReport,
+} from '../utils/gameAnalysisReport';
 
 export interface ChatMessage {
   id: string;
@@ -61,10 +70,17 @@ export const ChatWithAiWindow: React.FC<ChatWithAiWindowProps> = ({
   const [input, setInput] = useState('');
   const [currentFen, setCurrentFen] = useState<string | undefined>(initialFen);
   const [isLoading, setIsLoading] = useState(false);
+  const [loadingStatus, setLoadingStatus] = useState<string>('Analyzing chess position...');
+  const [activeAnalyzedGame, setActiveAnalyzedGame] = useState<{
+    parsedGame: ParsedPgnGame;
+    report: FullGameAnalysisReport;
+    engineSummary: string;
+  } | null>(null);
   const [isMinimized, setIsMinimized] = useState(false);
   const [isExpanded, setIsExpanded] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const pgnFileInputRef = useRef<HTMLInputElement>(null);
 
   // Sync initialFen when prop changes
   useEffect(() => {
@@ -87,32 +103,121 @@ export const ChatWithAiWindow: React.FC<ChatWithAiWindowProps> = ({
 
   if (!isOpen) return null;
 
-  const handleSend = async (textToSend?: string) => {
+  const handleSend = async (textToSend?: string, labelOverride?: string) => {
     const query = (textToSend || input).trim();
     if (!query || isLoading) return;
 
+    const pgnDetected = isLikelyPgn(query);
     const userMsg: ChatMessage = {
       id: `user-${Date.now()}`,
       sender: 'user',
-      text: query,
+      text: labelOverride || (pgnDetected ? `Uploaded PGN for full game analysis (${query.slice(0, 72)}...)` : query),
       timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
     };
 
     setMessages((prev) => [...prev, userMsg]);
     setInput('');
     setIsLoading(true);
-    // Record AI chat as a qualifying streak activity (once per calendar day at most)
+    setLoadingStatus(pgnDetected ? 'Parsing PGN & running engine analysis...' : 'Analyzing chess question...');
     onChatActivityRecorded?.();
 
+    let gameContextForRequest = activeAnalyzedGame;
+
+    // 1. If the user pasted or uploaded a PGN: parse, validate, and run engine analysis FIRST
+    if (pgnDetected) {
+      const parsed = parsePgnGame(query);
+      if (parsed.ok === false) {
+        const errMsg: ChatMessage = {
+          id: `ai-pgn-err-${Date.now()}`,
+          sender: 'ai',
+          text: `### PGN Parsing Error\nI could not analyze this PGN because of a syntax or legality error:\n\n**${parsed.error}**\n\nPlease check the move notation and try pasting or uploading a valid PGN.`,
+          timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+          isChessRelated: true,
+        };
+        setMessages((prev) => [...prev, errMsg]);
+        setIsLoading(false);
+        return;
+      }
+
+      try {
+        const classifyInputs: MoveToClassifyInput[] = parsed.game.moves.map((m) => ({
+          ply: m.ply,
+          moveNumber: m.moveNumber,
+          color: m.color,
+          san: m.san,
+          from: m.from,
+          to: m.to,
+          fenBefore: m.fenBefore,
+          fenAfter: m.fenAfter,
+          isUserMove: true,
+        }));
+
+        const engineResult = await analyzeMovesWithClassification(classifyInputs, {
+          enableBookMoves: true,
+          onProgress: (done, total) => {
+            setLoadingStatus(`Engine analyzing game (${done}/${total} moves)...`);
+          },
+        });
+
+        const report = buildFullGameAnalysisReport(parsed.game, engineResult.moves);
+        const engineSummary = formatEngineReportForChat(report);
+        gameContextForRequest = { parsedGame: parsed.game, report, engineSummary };
+        setActiveAnalyzedGame(gameContextForRequest);
+        setLoadingStatus('Generating Grandmaster coach explanation...');
+      } catch {
+        // If engine fails, still pass parsed moves clearly labeled as preliminary
+        const errMsg: ChatMessage = {
+          id: `ai-eng-err-${Date.now()}`,
+          sender: 'ai',
+          text: `I parsed your PGN (**${parsed.game.headers.White || 'White'} vs ${parsed.game.headers.Black || 'Black'}**, ${parsed.game.moves.length} plies), but engine evaluation could not complete. Please try again or use Practice Mode → Import PGN.`,
+          timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+          isChessRelated: true,
+        };
+        setMessages((prev) => [...prev, errMsg]);
+        setIsLoading(false);
+        return;
+      }
+    }
+
     try {
+      const compactMoves = gameContextForRequest
+        ? gameContextForRequest.report.moves.map((m) => ({
+            moveNumber: m.moveNumber,
+            color: m.color === 'w' ? 'White' : 'Black',
+            san: m.san,
+            classification: m.classification,
+            bestMove: m.bestMoveSan,
+            evalBefore: m.evalBeforeLabel,
+            evalAfter: m.evalAfterLabel,
+            cpl: m.evalLossCp,
+            explanation: m.coachFeedback.playedExplanation,
+          }))
+        : undefined;
+
       const response = await fetch('/api/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          prompt: query,
+          prompt: pgnDetected
+            ? 'Provide a comprehensive, easy-to-follow Grandmaster coach analysis of this engine-analyzed chess game. Do NOT repeat the raw PGN.'
+            : query,
           currentOpening: currentOpeningName,
           currentVariation: currentVariationName,
           language,
+          chatHistory: messages.slice(-6).map((m) => ({ sender: m.sender, text: m.text.slice(0, 600) })),
+          analyzedGameContext: gameContextForRequest
+            ? {
+                isInitialPgnAnalysis: pgnDetected,
+                white: gameContextForRequest.report.whiteName,
+                black: gameContextForRequest.report.blackName,
+                result: gameContextForRequest.report.result,
+                opening: gameContextForRequest.report.openingName,
+                whiteAccuracy: gameContextForRequest.report.whiteAccuracy,
+                blackAccuracy: gameContextForRequest.report.blackAccuracy,
+                engineSummary: gameContextForRequest.engineSummary,
+                moves: compactMoves,
+              }
+            : undefined,
         }),
       });
 
@@ -124,7 +229,9 @@ export const ChatWithAiWindow: React.FC<ChatWithAiWindowProps> = ({
       const aiMsg: ChatMessage = {
         id: `ai-${Date.now()}`,
         sender: 'ai',
-        text: data.reply || 'No response received from chess assistant.',
+        text:
+          data.reply ||
+          (gameContextForRequest ? gameContextForRequest.engineSummary : 'No response received from chess assistant.'),
         timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
         isChessRelated: data.isChessRelated ?? true,
         discarded: data.discarded ?? false,
@@ -133,24 +240,49 @@ export const ChatWithAiWindow: React.FC<ChatWithAiWindowProps> = ({
       setMessages((prev) => [...prev, aiMsg]);
     } catch (err) {
       console.error('Failed to get AI response:', err);
-      // Client-side fallback if server fails
-      const isChess = isQuickChessCheck(query);
-      const fallbackReply = isChess
-        ? `In response to "${query}": A sound chess principle is to prioritize controlling the 4 central squares (e4, d4, e5, d5), developing your minor pieces early, castling for king safety, and avoiding moving the same piece multiple times in the opening without a concrete tactical reason.`
-        : 'I am a specialized Chess AI Assistant. I can only answer questions related to chess—such as openings, strategies, tactical patterns, endgame techniques, rules, and grandmaster games. Please ask a chess question!';
+      // If we have engine-verified game analysis, ALWAYS show the genuine engine analysis (never echo raw PGN!)
+      if (gameContextForRequest) {
+        const aiMsg: ChatMessage = {
+          id: `ai-engine-${Date.now()}`,
+          sender: 'ai',
+          text: gameContextForRequest.engineSummary,
+          timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+          isChessRelated: true,
+        };
+        setMessages((prev) => [...prev, aiMsg]);
+      } else {
+        const isChess = isQuickChessCheck(query);
+        const fallbackReply = isChess
+          ? 'A sound chess principle is to prioritize controlling the central squares (e4, d4, e5, d5), developing minor pieces actively, castling early for king safety, and checking for forcing tactics (checks, captures, threats) before every move.'
+          : 'I am a specialized Chess AI Assistant. I can only answer questions related to chess—such as openings, strategies, tactical patterns, endgame techniques, rules, and grandmaster games. Please ask a chess question!';
 
-      const fallbackMsg: ChatMessage = {
-        id: `ai-err-${Date.now()}`,
-        sender: 'ai',
-        text: fallbackReply,
-        timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-        isChessRelated: isChess,
-        discarded: !isChess,
-      };
-      setMessages((prev) => [...prev, fallbackMsg]);
+        const fallbackMsg: ChatMessage = {
+          id: `ai-err-${Date.now()}`,
+          sender: 'ai',
+          text: fallbackReply,
+          timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+          isChessRelated: isChess,
+          discarded: !isChess,
+        };
+        setMessages((prev) => [...prev, fallbackMsg]);
+      }
     } finally {
       setIsLoading(false);
     }
+  };
+
+  const handleUploadPgnInChat = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const content = typeof reader.result === 'string' ? reader.result : '';
+      if (content.trim()) {
+        void handleSend(content, `Uploaded PGN file: ${file.name}`);
+      }
+    };
+    reader.readAsText(file);
   };
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
@@ -371,7 +503,7 @@ export const ChatWithAiWindow: React.FC<ChatWithAiWindowProps> = ({
                   <span className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-bounce" />
                   <span className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-bounce [animation-delay:0.2s]" />
                   <span className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-bounce [animation-delay:0.4s]" />
-                  <span className="text-[11px] text-zinc-400 ml-1.5">Analyzing chess position...</span>
+                  <span className="text-[11px] text-zinc-400 ml-1.5">{loadingStatus}</span>
                 </div>
               </div>
             )}
@@ -392,28 +524,68 @@ export const ChatWithAiWindow: React.FC<ChatWithAiWindowProps> = ({
             ))}
           </div>
 
+          {/* Active Analyzed PGN Context Banner */}
+          {activeAnalyzedGame && (
+            <div className="px-3 py-1.5 bg-emerald-950/35 border-t border-emerald-500/30 flex items-center justify-between gap-2 text-[10px] text-emerald-200">
+              <span className="flex items-center gap-1.5 truncate">
+                <FileText className="w-3 h-3 text-emerald-400 shrink-0" />
+                <span className="truncate font-semibold">
+                  Analyzed Game: {activeAnalyzedGame.report.whiteName} vs {activeAnalyzedGame.report.blackName} ({activeAnalyzedGame.report.totalFullMoves} moves) — ask follow-ups!
+                </span>
+              </span>
+              <button
+                type="button"
+                onClick={() => setActiveAnalyzedGame(null)}
+                className="text-zinc-400 hover:text-zinc-200 shrink-0 cursor-pointer"
+                title="Clear analyzed game context"
+              >
+                Clear
+              </button>
+            </div>
+          )}
+
           {/* Input Area */}
           <div className="p-3 bg-[#12141a] border-t border-zinc-800">
-            <div className="relative flex items-center">
-              <input
-                ref={inputRef}
-                type="text"
-                value={input}
-                onChange={(e) => setInput(e.target.value)}
-                onKeyDown={handleKeyDown}
-                placeholder="Ask any chess question (openings, rules, tactics)..."
-                disabled={isLoading}
-                className="w-full bg-[#1a1e2b] border border-zinc-700/80 focus:border-amber-400 text-xs text-zinc-100 placeholder-zinc-500 rounded-xl pl-3.5 pr-10 py-2.5 outline-none transition-all"
-              />
+            <input
+              ref={pgnFileInputRef}
+              id="chat-upload-pgn-input"
+              type="file"
+              accept=".pgn,text/plain"
+              onChange={handleUploadPgnInChat}
+              className="hidden"
+            />
+            <div className="relative flex items-center gap-1.5">
               <button
-                id="chat-with-ai-send-btn"
-                onClick={() => handleSend()}
-                disabled={!input.trim() || isLoading}
-                title="Send chess question"
-                className="absolute right-1.5 top-1/2 -translate-y-1/2 p-1.5 bg-gradient-to-r from-amber-500 to-yellow-500 hover:from-amber-400 hover:to-yellow-400 text-zinc-950 rounded-lg disabled:opacity-40 disabled:cursor-not-allowed transition-all cursor-pointer shadow-sm"
+                id="chat-upload-pgn-btn"
+                type="button"
+                onClick={() => pgnFileInputRef.current?.click()}
+                disabled={isLoading}
+                title="Upload a .pgn game file for engine-backed AI analysis"
+                className="p-2 rounded-xl border border-zinc-700/80 bg-[#1a1e2b] hover:border-amber-400/70 hover:text-amber-300 text-zinc-300 transition-colors cursor-pointer disabled:opacity-40 shrink-0"
               >
-                <Send className="w-3.5 h-3.5" />
+                <Upload className="w-3.5 h-3.5" />
               </button>
+              <div className="relative flex-1">
+                <input
+                  ref={inputRef}
+                  type="text"
+                  value={input}
+                  onChange={(e) => setInput(e.target.value)}
+                  onKeyDown={handleKeyDown}
+                  placeholder="Ask a chess question or paste a PGN to analyze..."
+                  disabled={isLoading}
+                  className="w-full bg-[#1a1e2b] border border-zinc-700/80 focus:border-amber-400 text-xs text-zinc-100 placeholder-zinc-500 rounded-xl pl-3.5 pr-10 py-2.5 outline-none transition-all"
+                />
+                <button
+                  id="chat-with-ai-send-btn"
+                  onClick={() => handleSend()}
+                  disabled={!input.trim() || isLoading}
+                  title="Send chess question"
+                  className="absolute right-1.5 top-1/2 -translate-y-1/2 p-1.5 bg-gradient-to-r from-amber-500 to-yellow-500 hover:from-amber-400 hover:to-yellow-400 text-zinc-950 rounded-lg disabled:opacity-40 disabled:cursor-not-allowed transition-all cursor-pointer shadow-sm"
+                >
+                  <Send className="w-3.5 h-3.5" />
+                </button>
+              </div>
             </div>
             <div className="flex items-center justify-between mt-1.5 px-1 text-[10px] text-zinc-500">
               <span>Press Enter to send</span>

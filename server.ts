@@ -585,7 +585,7 @@ app.post('/api/translate', async (req, res) => {
 
 app.post('/api/chat', async (req, res) => {
   try {
-    const { prompt, currentOpening, currentVariation, chatHistory } = req.body;
+    const { prompt, currentOpening, currentVariation, chatHistory, analyzedGameContext } = req.body;
     const requestedLanguage = req.body?.language;
     const language = typeof requestedLanguage === 'string' && supportedLanguageCodes.includes(requestedLanguage)
       ? requestedLanguage
@@ -597,7 +597,48 @@ app.post('/api/chat', async (req, res) => {
     }
 
     const trimmedPrompt = prompt.trim();
-    const isChess = isLikelyChessQuery(trimmedPrompt);
+    const isChess = Boolean(analyzedGameContext) || isLikelyChessQuery(trimmedPrompt);
+
+    // Helper for engine-grounded fallback response when Gemini API is unavailable
+    const buildEngineGroundedFallback = (): string | null => {
+      if (!analyzedGameContext || typeof analyzedGameContext !== 'object') return null;
+      if (analyzedGameContext.isInitialPgnAnalysis && typeof analyzedGameContext.engineSummary === 'string') {
+        return analyzedGameContext.engineSummary;
+      }
+      const movesArr: any[] = Array.isArray(analyzedGameContext.moves) ? analyzedGameContext.moves : [];
+      const moveNumMatch = trimmedPrompt.match(/\bmove\s+(\d+)\b/i);
+      if (moveNumMatch && movesArr.length > 0) {
+        const targetNum = Number(moveNumMatch[1]);
+        const matched = movesArr.filter((m) => m.moveNumber === targetNum);
+        if (matched.length > 0) {
+          return matched
+            .map(
+              (m) =>
+                `### Move ${m.moveNumber}${m.color === 'Black' ? '...' : '.'}${m.san} (${m.color} — ${String(m.classification).toUpperCase()})\n- **Evaluation**: ${m.evalBefore} → ${m.evalAfter}${m.cpl ? ` (Centipawn Loss: ${m.cpl})` : ''}\n- **Coach Note**: ${m.explanation}${m.bestMove && m.bestMove !== m.san ? `\n- **Engine Best Move**: **${m.bestMove}**` : ''}`
+            )
+            .join('\n\n');
+        }
+      }
+      if (/advantage|lose|mistake|blunder|turning|wrong/i.test(trimmedPrompt) && movesArr.length > 0) {
+        const errors = movesArr.filter((m) => m.classification === 'blunder' || m.classification === 'mistake');
+        if (errors.length > 0) {
+          return (
+            `### Where the Advantage Shifted\n` +
+            errors
+              .slice(0, 4)
+              .map(
+                (m) =>
+                  `- **Move ${m.moveNumber}${m.color === 'Black' ? '...' : '.'}${m.san}** (${m.color}, ${String(m.classification).toUpperCase()}, ${m.evalBefore} → ${m.evalAfter}): ${m.explanation}${m.bestMove && m.bestMove !== m.san ? ` **Best continuation: ${m.bestMove}.**` : ''}`
+              )
+              .join('\n')
+          );
+        }
+      }
+      if (typeof analyzedGameContext.engineSummary === 'string') {
+        return analyzedGameContext.engineSummary;
+      }
+      return null;
+    };
 
     // If clearly non-chess, discard immediately without consuming API tokens
     const nonChessStrictKeywords = [
@@ -609,7 +650,7 @@ app.post('/api/chat', async (req, res) => {
       trimmedPrompt.toLowerCase().includes(kw)
     );
 
-    if (isDefinitelyNonChess && !trimmedPrompt.toLowerCase().includes('chess')) {
+    if (isDefinitelyNonChess && !trimmedPrompt.toLowerCase().includes('chess') && !analyzedGameContext) {
       res.json({
         reply:
           'I am a specialized Chess AI Assistant. I can only answer questions related to chess—such as openings, strategies, tactical patterns, endgame techniques, rules, and grandmaster games. Please ask a chess question!',
@@ -621,16 +662,18 @@ app.post('/api/chat', async (req, res) => {
 
     const ai = getAI();
     if (!ai) {
-      // Fallback mode if no GEMINI_API_KEY is configured
-      const reply = getFallbackChessResponse(
-        trimmedPrompt,
-        currentOpening ? `${currentOpening} (${currentVariation || ''})` : undefined
-      );
+      const engineFallback = buildEngineGroundedFallback();
+      const reply =
+        engineFallback ||
+        getFallbackChessResponse(
+          trimmedPrompt,
+          currentOpening ? `${currentOpening} (${currentVariation || ''})` : undefined
+        );
       res.json({
         reply,
         isChessRelated: isChess,
         discarded: !isChess,
-        source: 'fallback',
+        source: engineFallback ? 'engine-verified' : 'fallback',
       });
       return;
     }
@@ -645,21 +688,49 @@ app.post('/api/chat', async (req, res) => {
       contextStr += '.\n';
     }
 
-    const fullPrompt = `${buildChessLanguageInstruction(language)}\n\n${contextStr}User question: ${trimmedPrompt}`;
+    if (analyzedGameContext && typeof analyzedGameContext === 'object') {
+      contextStr += `\nENGINE-VERIFIED GAME ANALYSIS CONTEXT (SOURCE OF TRUTH — DO NOT INVENT MOVES OR EVALUATIONS, AND NEVER REPEAT THE RAW PGN):\n`;
+      contextStr += `Game: ${analyzedGameContext.white || 'White'} vs ${analyzedGameContext.black || 'Black'} | Result: ${analyzedGameContext.result || '*'} | Opening: ${analyzedGameContext.opening || 'Unknown'}\n`;
+      contextStr += `Accuracy: White ${analyzedGameContext.whiteAccuracy ?? '?'}%, Black ${analyzedGameContext.blackAccuracy ?? '?'}%\n`;
+      if (typeof analyzedGameContext.engineSummary === 'string') {
+        contextStr += `${analyzedGameContext.engineSummary}\n`;
+      }
+      if (Array.isArray(analyzedGameContext.moves) && analyzedGameContext.moves.length > 0) {
+        const moveLines = analyzedGameContext.moves
+          .slice(0, 120)
+          .map(
+            (m: any) =>
+              `${m.moveNumber}${m.color === 'Black' ? '...' : '.'}${m.san} [${m.classification}] eval ${m.evalBefore}->${m.evalAfter}${m.bestMove && m.bestMove !== m.san ? ` (best: ${m.bestMove})` : ''}`
+          )
+          .join(' | ');
+        contextStr += `Engine Move Table: ${moveLines}\n`;
+      }
+    }
+
+    if (Array.isArray(chatHistory) && chatHistory.length > 0) {
+      const historyLines = chatHistory
+        .slice(-6)
+        .map((h: any) => `${h.sender === 'user' ? 'User' : 'Coach'}: ${String(h.text || '').slice(0, 350)}`)
+        .join('\n');
+      contextStr += `\nRecent Conversation:\n${historyLines}\n`;
+    }
+
+    const fullPrompt = `${buildChessLanguageInstruction(language)}\n\n${contextStr}\nUser request: ${trimmedPrompt}`;
 
     const response = await ai.models.generateContent({
       model: 'gemini-3.8-flash',
       contents: fullPrompt,
       config: {
-        systemInstruction: `${CHESS_SYSTEM_INSTRUCTION}\n\n${buildChessLanguageInstruction(language)}`,
-        temperature: 0.7,
+        systemInstruction: `${CHESS_SYSTEM_INSTRUCTION}\n\nWhen ENGINE-VERIFIED GAME ANALYSIS CONTEXT is provided, act as a Grandmaster Chess Coach: explain the engine's actual findings (overview, opening, tactical moments, best moves, mistakes/blunders, missed opportunities, positional notes, endgame, and improvement advice). NEVER echo or repeat raw PGN text, and NEVER invent moves or evaluations not supported by the engine context.\n\n${buildChessLanguageInstruction(language)}`,
+        temperature: 0.45,
       },
     });
 
     const replyText = response.text || '';
     const isDiscardReply =
-      replyText.toLowerCase().includes('specialized chess ai') ||
-      replyText.toLowerCase().includes('only answer questions related to chess');
+      !analyzedGameContext &&
+      (replyText.toLowerCase().includes('specialized chess ai') ||
+        replyText.toLowerCase().includes('only answer questions related to chess'));
 
     res.json({
       reply: replyText,
@@ -669,13 +740,16 @@ app.post('/api/chat', async (req, res) => {
     });
   } catch (error: any) {
     console.error('Gemini API chat error:', error);
-    // Graceful fallback to avoid leaving user hanging
-    const fallbackReply = getFallbackChessResponse(req.body?.prompt || '');
+    const engineSummary = req.body?.analyzedGameContext?.engineSummary;
+    const fallbackReply =
+      typeof engineSummary === 'string' && engineSummary.trim()
+        ? engineSummary
+        : getFallbackChessResponse(req.body?.prompt || '');
     res.json({
       reply: fallbackReply,
       isChessRelated: true,
       discarded: false,
-      source: 'fallback-on-error',
+      source: engineSummary ? 'engine-verified-on-error' : 'fallback-on-error',
     });
   }
 });

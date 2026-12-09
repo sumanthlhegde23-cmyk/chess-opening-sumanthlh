@@ -15,6 +15,7 @@ export type MoveClassification =
   | 'brilliant'
   | 'great'
   | 'best'
+  | 'excellent'
   | 'good'
   | 'book'
   | 'inaccuracy'
@@ -43,8 +44,10 @@ export interface MoveClassificationMeta {
 export const CLASSIFICATION_THRESHOLDS = {
   bestMaxWinProbLoss: 0.8,
   bestMaxCpLoss: 8,
-  goodMaxWinProbLoss: 5.0,
-  goodMaxCpLoss: 55,
+  excellentMaxWinProbLoss: 2.4,
+  excellentMaxCpLoss: 25,
+  goodMaxWinProbLoss: 5.5,
+  goodMaxCpLoss: 60,
   inaccuracyMaxWinProbLoss: 10.5,
   inaccuracyMaxCpLoss: 120,
   mistakeMaxWinProbLoss: 19.5,
@@ -60,6 +63,7 @@ export const CLASSIFICATION_ORDER: MoveClassification[] = [
   'brilliant',
   'great',
   'best',
+  'excellent',
   'good',
   'book',
   'inaccuracy',
@@ -71,6 +75,7 @@ export const ALL_CLASSIFICATION_KEYS: MoveClassification[] = [
   'brilliant',
   'great',
   'best',
+  'excellent',
   'good',
   'book',
   'inaccuracy',
@@ -118,6 +123,19 @@ export const CLASSIFICATION_META: Record<MoveClassification, MoveClassificationM
     iconBgClass: 'bg-emerald-500 border-emerald-300 text-white',
     squareHighlightClass: 'bg-emerald-500/50 ring-4 ring-emerald-300 ring-inset',
     arrowColor: '#10b981',
+  },
+  excellent: {
+    key: 'excellent',
+    label: 'Excellent',
+    symbol: '✓',
+    summaryLabel: 'Excellent Moves',
+    badgeLabel: 'Excellent',
+    description: 'A very strong move nearly as accurate as the engine top choice.',
+    badgeClass: 'bg-teal-500/20 text-teal-200 border-teal-400/55',
+    rowAccentClass: 'text-teal-300',
+    iconBgClass: 'bg-teal-500 border-teal-300 text-white',
+    squareHighlightClass: 'bg-teal-500/45 ring-3 ring-teal-300 ring-inset',
+    arrowColor: '#14b8a6',
   },
   good: {
     key: 'good',
@@ -565,7 +583,21 @@ export function classifyMoveFromEvaluations(params: {
     };
   }
 
-  // 3. Good move (reasonable move that is not the engine's #1 choice)
+  // 3a. Excellent move (very close to engine #1, tiny evaluation difference)
+  if (
+    winProbLoss <= CLASSIFICATION_THRESHOLDS.excellentMaxWinProbLoss &&
+    evalLossCp <= CLASSIFICATION_THRESHOLDS.excellentMaxCpLoss
+  ) {
+    return {
+      classification: 'excellent',
+      evalLossCp,
+      winProbLoss,
+      isSacrifice,
+      isOnlyMove: false,
+    };
+  }
+
+  // 3b. Good move (reasonable move that is not the engine's #1 choice)
   if (
     (winProbLoss <= CLASSIFICATION_THRESHOLDS.goodMaxWinProbLoss &&
       evalLossCp <= CLASSIFICATION_THRESHOLDS.goodMaxCpLoss) ||
@@ -623,6 +655,7 @@ function createEmptyCounts(): Record<MoveClassification, number> {
     brilliant: 0,
     great: 0,
     best: 0,
+    excellent: 0,
     good: 0,
     book: 0,
     inaccuracy: 0,

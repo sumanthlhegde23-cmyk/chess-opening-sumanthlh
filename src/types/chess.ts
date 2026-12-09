@@ -26,23 +26,36 @@ export interface MoveExplanation {
   badMoveRefutations?: BadMoveRefutation[];
 }
 
+export type VerificationStatus = 'Verified' | 'Partially Verified' | 'Unverified' | 'Invalid';
+
 export interface GrandmasterGame {
   id: string;
+  game_id?: string;
   gameNumber: number;
   variationId: string;
   variationName: string;
   openingId: string;
   openingName: string;
   eco: string;
+  eco_code?: string;
   white: string;
-  whiteElo: number;
+  white_player?: string;
+  whiteElo?: number;
   black: string;
-  blackElo: number;
+  black_player?: string;
+  blackElo?: number;
   event: string;
   year: number | string;
+  game_date?: string;
   result: '1-0' | '0-1' | '1/2-1/2';
   resultDescription: string;
   moves: string[]; // SAN moves
+  pgn?: string;
+  source?: string;
+  source_reference?: string;
+  verification_status?: VerificationStatus;
+  last_verified?: string;
+  validation_issues?: string[];
   keyTurningPointMove?: number;
 }
 

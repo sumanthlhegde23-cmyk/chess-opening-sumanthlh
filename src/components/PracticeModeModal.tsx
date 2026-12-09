@@ -89,6 +89,7 @@ import {
 import { OpeningPuzzlesSection } from './OpeningPuzzlesSection';
 import { SoloChessSection } from './SoloChessSection';
 import { CelebrationOverlay } from './CelebrationOverlay';
+import { PgnAnalysisPanel, PgnBoardSyncPayload } from './PgnAnalysisPanel';
 import { TimeControlPicker } from './TimeControlPicker';
 import { formatClock, getTimeControl, TIME_CONTROLS, TimeControl } from '../types/timeControl';
 
@@ -253,6 +254,12 @@ export const PracticeModeModal: React.FC<PracticeModeModalProps> = ({
 
   // Analysis Mode states: locks editing tools and makes board strictly playable for moves & engine suggestions
   const [isAnalysisMode, setIsAnalysisMode] = useState<boolean>(false);
+  const [editorSubMode, setEditorSubMode] = useState<'editor' | 'analysis' | 'pgn'>('editor');
+  const analysisRequestIdRef = useRef<number>(0);
+  const [pgnBoardHighlight, setPgnBoardHighlight] = useState<{
+    lastMove: { from: string; to: string } | null;
+    suggestedArrow: { from: string; to: string } | null;
+  }>({ lastMove: null, suggestedArrow: null });
   const [analyzedBaseFen, setAnalyzedBaseFen] = useState<string | null>(null);
   const [analysisMoveHistory, setAnalysisMoveHistory] = useState<string[]>([]);
   const [analysisFenHistory, setAnalysisFenHistory] = useState<string[]>([]);
@@ -1464,22 +1471,79 @@ export const PracticeModeModal: React.FC<PracticeModeModalProps> = ({
 
   const handleApplyCustomFen = () => {
     const input = customFenInput.trim();
-    if (!input) return;
-    const fenCheck = validateChessFen(input);
-    const boardPart = input.split(/\s+/)[0] || '';
-    const hasEightRanks = boardPart.split('/').length === 8;
-    if (!fenCheck.valid && !hasEightRanks) {
-      setAnalysisError(fenCheck.error || 'Invalid FEN string. Please check the notation and try again.');
+    if (!input) {
+      setAnalysisError('Please enter a FEN string before loading.');
       return;
     }
-    setBoardFen(fenCheck.valid && fenCheck.normalizedFen ? fenCheck.normalizedFen : input);
+
+    const fenCheck = validateChessFen(input);
+    if (!fenCheck.valid || !fenCheck.normalizedFen) {
+      // Never silently replace an invalid FEN with the starting position
+      setAnalysisError(
+        fenCheck.error ||
+          'Invalid FEN position. Ensure there are 8 ranks, exactly 1 White King and 1 Black King, and no pawns on rank 1 or 8.'
+      );
+      return;
+    }
+
+    analysisRequestIdRef.current += 1;
+    const validFen = fenCheck.normalizedFen;
+    setBoardFen(validFen);
+    setCustomFenInput(validFen);
     setSelectedSquare(null);
     setEngineAnalysis(null);
     setAnalysisError(null);
     setScreenshotError(null);
     setScreenshotInfo(null);
     chessAudio.playMove();
+
+    // If user is currently in Analysis Mode, immediately analyze the newly loaded FEN
+    if (isAnalysisMode || editorSubMode === 'analysis') {
+      void runEngineAnalysisForFen(validFen);
+    }
   };
+
+  // Update castling rights or en passant square in Board Editor without losing pieces
+  const handleToggleCastlingRight = (flag: 'K' | 'Q' | 'k' | 'q') => {
+    const parts = boardFen.trim().split(/\s+/);
+    if (parts.length < 4) return;
+    const current = parts[2] === '-' ? '' : parts[2];
+    const nextSet = new Set(current.split(''));
+    if (nextSet.has(flag)) nextSet.delete(flag);
+    else nextSet.add(flag);
+    const ordered = (['K', 'Q', 'k', 'q'] as const).filter((c) => nextSet.has(c)).join('') || '-';
+    parts[2] = ordered;
+    const nextFen = parts.join(' ');
+    analysisRequestIdRef.current += 1;
+    setBoardFen(nextFen);
+    setCustomFenInput(nextFen);
+    setEngineAnalysis(null);
+    setAnalysisError(null);
+  };
+
+  const handleChangeEnPassantSquare = (epSquare: string) => {
+    const parts = boardFen.trim().split(/\s+/);
+    if (parts.length < 4) return;
+    parts[3] = epSquare || '-';
+    const nextFen = parts.join(' ');
+    analysisRequestIdRef.current += 1;
+    setBoardFen(nextFen);
+    setCustomFenInput(nextFen);
+    setEngineAnalysis(null);
+    setAnalysisError(null);
+  };
+
+  const handleSyncBoardFromPgn = useCallback((payload: PgnBoardSyncPayload) => {
+    analysisRequestIdRef.current += 1;
+    setBoardFen(payload.fen);
+    setCustomFenInput(payload.fen);
+    setPreviewFen(null);
+    setSelectedSquare(null);
+    setPgnBoardHighlight({
+      lastMove: payload.lastMove,
+      suggestedArrow: payload.suggestedArrow,
+    });
+  }, []);
 
   const handleScreenshotFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -1542,63 +1606,63 @@ export const PracticeModeModal: React.FC<PracticeModeModalProps> = ({
     setTimeout(() => setCopiedFen(false), 2000);
   };
 
-  // Position Analysis & Playable Mode Transition
-  const handleAnalyzeWithStockfish = async () => {
+  // Stale-safe engine analyzer for any valid FEN (preserves board position seamlessly)
+  const runEngineAnalysisForFen = async (targetFen: string) => {
     setAnalysisError(null);
+    const fenCheck = validateChessFen(targetFen);
+    if (!fenCheck.valid || !fenCheck.normalizedFen) {
+      setAnalysisError(
+        fenCheck.error ||
+          'Position is not a legal chess state (check king counts, pawns on 1st/8th rank, or illegal check).'
+      );
+      return;
+    }
+
+    const requestId = ++analysisRequestIdRef.current;
+    const cleanFen = fenCheck.normalizedFen;
+
+    setEditorSubMode('analysis');
+    setIsAnalysisMode(true);
+    setSelectedTool('move');
+    setSelectedSquare(null);
+    setPreviewFen(null);
+    setActiveExplanationIndex(null);
+    setAnalyzedBaseFen(cleanFen);
+    setAnalysisFenHistory([cleanFen]);
+    setAnalysisMoveHistory([]);
+    setIsAnalyzing(true);
+
     try {
-      const matrix = fenToMatrix(boardFen);
-      const whiteKing = matrix.flat().some((p) => p && p.type === 'k' && p.color === 'w');
-      const blackKing = matrix.flat().some((p) => p && p.type === 'k' && p.color === 'b');
-
-      if (!whiteKing || !blackKing) {
-        setAnalysisError(
-          'Both White and Black Kings must be placed on the board to run engine analysis.'
-        );
-        return;
-      }
-
-      // Check standard chess legality with chess.js
-      try {
-        new Chess(boardFen);
-      } catch {
-        setAnalysisError(
-          'The position layout is not a valid chess state (e.g. pawns on 1st/8th rank, or king in illegal check). Please adjust before analyzing.'
-        );
-        return;
-      }
-
-      // LOCK board editing options and enter Playable Analysis Mode
-      setIsAnalysisMode(true);
-      setSelectedTool('move');
-      setSelectedSquare(null);
-      setPreviewFen(null);
-      setActiveExplanationIndex(null);
-      setAnalyzedBaseFen(boardFen);
-      setAnalysisFenHistory([boardFen]);
-      setAnalysisMoveHistory([]);
-
-      setIsAnalyzing(true);
-      const result = await analyzePositionStockfish18(boardFen);
+      const result = await analyzePositionStockfish18(cleanFen);
+      // Guard against stale async responses if board changed mid-analysis
+      if (analysisRequestIdRef.current !== requestId) return;
       setEngineAnalysis(result);
       chessAudio.playMove();
     } catch {
+      if (analysisRequestIdRef.current !== requestId) return;
       setAnalysisError('Could not analyze position. Please check board legality.');
-      setIsAnalysisMode(false);
     } finally {
-      setIsAnalyzing(false);
+      if (analysisRequestIdRef.current === requestId) {
+        setIsAnalyzing(false);
+      }
     }
   };
 
-  // Exit Analysis Mode and unlock board editing options
+  // Position Analysis & Playable Mode Transition
+  const handleAnalyzeWithStockfish = async () => {
+    await runEngineAnalysisForFen(boardFen);
+  };
+
+  // Seamless switch back to Board Editor WITHOUT resetting boardFen
   const handleUnlockBoardEditor = () => {
+    analysisRequestIdRef.current += 1;
+    setEditorSubMode('editor');
     setIsAnalysisMode(false);
-    setEngineAnalysis(null);
+    setIsAnalyzing(false);
     setSelectedSquare(null);
     setPreviewFen(null);
     setActiveExplanationIndex(null);
     setAnalysisError(null);
-    setAnalysisMoveHistory([]);
-    setAnalysisFenHistory([]);
     setSelectedTool('move');
   };
 
@@ -3371,9 +3435,112 @@ export const PracticeModeModal: React.FC<PracticeModeModalProps> = ({
               </div>
             )}
 
-            {/* OPTION 1: BOARD EDITOR */}
+            {/* OPTION 1: UNIFIED BOARD EDITOR | ANALYSIS | IMPORT PGN */}
             {activeTab === 'editor' && (
               <div id="content-board-editor" className="space-y-4 animate-fadeIn">
+                {/* Seamless Mode Switcher: BOARD EDITOR | ANALYSIS | IMPORT PGN */}
+                <div
+                  id="analysis-board-mode-switcher"
+                  className="grid grid-cols-3 gap-1.5 rounded-xl border border-zinc-800 bg-[#10121a] p-1.5"
+                >
+                  <button
+                    id="btn-mode-board-editor"
+                    type="button"
+                    onClick={handleUnlockBoardEditor}
+                    className={`rounded-lg px-3 py-2 text-xs font-black uppercase tracking-wider transition-all cursor-pointer ${
+                      editorSubMode === 'editor'
+                        ? 'bg-amber-400 text-zinc-950 shadow-md'
+                        : 'text-zinc-400 hover:bg-zinc-800/80 hover:text-zinc-100'
+                    }`}
+                  >
+                    Board Editor
+                  </button>
+                  <button
+                    id="btn-mode-analysis"
+                    type="button"
+                    onClick={handleAnalyzeWithStockfish}
+                    className={`rounded-lg px-3 py-2 text-xs font-black uppercase tracking-wider transition-all cursor-pointer ${
+                      editorSubMode === 'analysis'
+                        ? 'bg-cyan-400 text-zinc-950 shadow-md'
+                        : 'text-zinc-400 hover:bg-zinc-800/80 hover:text-zinc-100'
+                    }`}
+                  >
+                    Analysis
+                  </button>
+                  <button
+                    id="btn-mode-import-pgn"
+                    type="button"
+                    onClick={() => {
+                      analysisRequestIdRef.current += 1;
+                      setEditorSubMode('pgn');
+                      setIsAnalysisMode(false);
+                      setIsAnalyzing(false);
+                      setAnalysisError(null);
+                    }}
+                    className={`rounded-lg px-3 py-2 text-xs font-black uppercase tracking-wider transition-all cursor-pointer ${
+                      editorSubMode === 'pgn'
+                        ? 'bg-emerald-400 text-zinc-950 shadow-md'
+                        : 'text-zinc-400 hover:bg-zinc-800/80 hover:text-zinc-100'
+                    }`}
+                  >
+                    Import PGN / Analyze Game
+                  </button>
+                </div>
+
+                {/* PGN IMPORT & FULL GAME ANALYSIS SUB-MODE */}
+                {editorSubMode === 'pgn' ? (
+                  <PgnAnalysisPanel onSyncBoard={handleSyncBoardFromPgn} />
+                ) : (
+                <>
+                {/* Castling Rights & En Passant Controls in Board Editor Mode */}
+                {!isAnalysisMode && (() => {
+                  const fenParts = boardFen.trim().split(/\s+/);
+                  const castlingStr = fenParts[2] || '-';
+                  const epStr = fenParts[3] || '-';
+                  const epOptions = ['-', 'a3', 'b3', 'c3', 'd3', 'e3', 'f3', 'g3', 'h3', 'a6', 'b6', 'c6', 'd6', 'e6', 'f6', 'g6', 'h6'];
+                  return (
+                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-zinc-800 bg-[#12151f] px-3 py-2 text-xs">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-bold text-zinc-400">Castling:</span>
+                        {(['K', 'Q', 'k', 'q'] as const).map((flag) => {
+                          const active = castlingStr.includes(flag);
+                          const label =
+                            flag === 'K' ? 'W O-O' : flag === 'Q' ? 'W O-O-O' : flag === 'k' ? 'B O-O' : 'B O-O-O';
+                          return (
+                            <button
+                              key={flag}
+                              type="button"
+                              onClick={() => handleToggleCastlingRight(flag)}
+                              className={`rounded-md border px-2 py-0.5 text-[11px] font-bold transition-colors cursor-pointer ${
+                                active
+                                  ? 'border-amber-400/60 bg-amber-500/20 text-amber-200'
+                                  : 'border-zinc-700 bg-zinc-900 text-zinc-500 hover:text-zinc-300'
+                              }`}
+                            >
+                              {label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                      <label className="flex items-center gap-1.5 text-zinc-400 font-bold">
+                        <span>En Passant:</span>
+                        <select
+                          aria-label="En passant target square"
+                          value={epStr}
+                          onChange={(e) => handleChangeEnPassantSquare(e.target.value)}
+                          className="rounded-md border border-zinc-700 bg-zinc-900 px-2 py-0.5 font-mono text-[11px] text-zinc-200 focus:border-amber-400 focus:outline-none cursor-pointer"
+                        >
+                          {epOptions.map((sq) => (
+                            <option key={sq} value={sq}>
+                              {sq === '-' ? 'None (-)' : sq}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                    </div>
+                  );
+                })()}
+
                 {/* Piece Palette & Tools OR Active Analysis Play Controls */}
                 {isAnalysisMode ? (
                   <div
@@ -3993,6 +4160,8 @@ export const PracticeModeModal: React.FC<PracticeModeModalProps> = ({
                     </div>
                   )}
                 </div>
+                </>
+                )}
               </div>
             )}
 

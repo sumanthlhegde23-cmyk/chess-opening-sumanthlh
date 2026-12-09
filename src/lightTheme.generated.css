@@ -338,6 +338,14 @@
   --tw-ring-color: rgb(var(--lm-sky-rgb) / 1) !important;
 }
 
+[data-color-mode="light"] [class~="ring-teal-300/80"] {
+  --tw-ring-color: rgb(var(--lm-teal-rgb) / 0.9) !important;
+}
+
+[data-color-mode="light"] [class~="ring-teal-300"] {
+  --tw-ring-color: rgb(var(--lm-teal-rgb) / 1) !important;
+}
+
 [data-color-mode="light"] [class~="ring-yellow-300"] {
   --tw-ring-color: rgb(var(--lm-yellow-rgb) / 1) !important;
 }
@@ -389,6 +397,10 @@
 
 [data-color-mode="light"] [class~="bg-cyan-950/25"] {
   background-color: color-mix(in srgb, rgb(var(--lm-cyan-rgb)) 8%, transparent) !important;
+}
+
+[data-color-mode="light"] [class~="bg-emerald-950/35"] {
+  background-color: color-mix(in srgb, rgb(var(--lm-emerald-rgb)) 11%, transparent) !important;
 }
 
 [data-color-mode="light"] [class~="bg-emerald-950/40"] {
@@ -454,6 +466,7 @@
   background-color: color-mix(in srgb, rgb(var(--lm-rose-rgb)) 9%, transparent) !important;
 }
 
+[data-color-mode="light"] [class~="bg-teal-950/20"],
 [data-color-mode="light"] [class~="bg-teal-950/25"] {
   background-color: color-mix(in srgb, rgb(var(--lm-teal-rgb)) 8%, transparent) !important;
 }
@@ -599,10 +612,12 @@
 [data-color-mode="light"] [class~="bg-[#111713]"],
 [data-color-mode="light"] [class~="bg-[#12131a]"],
 [data-color-mode="light"] [class~="bg-[#12141a]"],
+[data-color-mode="light"] [class~="bg-[#12151f]"],
 [data-color-mode="light"] [class~="bg-[#13151b]"],
 [data-color-mode="light"] [class~="bg-[#13151c]"],
 [data-color-mode="light"] [class~="bg-[#13151e]"],
 [data-color-mode="light"] [class~="bg-[#131620]"],
+[data-color-mode="light"] [class~="bg-[#131621]"],
 [data-color-mode="light"] [class~="bg-[#14151b]"],
 [data-color-mode="light"] [class~="bg-[#14161c]"],
 [data-color-mode="light"] [class~="bg-[#14161d]"],
@@ -615,6 +630,7 @@
 [data-color-mode="light"] [class~="bg-[#141916]"],
 [data-color-mode="light"] [class~="bg-[#15171e]"],
 [data-color-mode="light"] [class~="bg-[#151722]"],
+[data-color-mode="light"] [class~="bg-[#151821]"],
 [data-color-mode="light"] [class~="bg-[#151822]"],
 [data-color-mode="light"] [class~="bg-[#15191a]"],
 [data-color-mode="light"] [class~="bg-[#16181d]"],
@@ -716,6 +732,7 @@
   border-color: rgb(var(--lm-amber-rgb) / 0.65) !important;
 }
 
+[data-color-mode="light"] [class~="border-amber-400/60"],
 [data-color-mode="light"] [class~="border-amber-500/60"],
 [data-color-mode="light"] [class~="border-amber-700/60"],
 [data-color-mode="light"] [class~="focus:border-amber-500/60"]:focus,
@@ -993,12 +1010,24 @@
   border-color: rgb(var(--lm-sky-rgb) / 1) !important;
 }
 
+[data-color-mode="light"] [class~="border-teal-500/40"] {
+  border-color: rgb(var(--lm-teal-rgb) / 0.52) !important;
+}
+
 [data-color-mode="light"] [class~="border-teal-400/45"] {
   border-color: rgb(var(--lm-teal-rgb) / 0.59) !important;
 }
 
 [data-color-mode="light"] [class~="border-teal-400/50"] {
   border-color: rgb(var(--lm-teal-rgb) / 0.65) !important;
+}
+
+[data-color-mode="light"] [class~="border-teal-400/55"] {
+  border-color: rgb(var(--lm-teal-rgb) / 0.72) !important;
+}
+
+[data-color-mode="light"] [class~="border-teal-300"] {
+  border-color: rgb(var(--lm-teal-rgb) / 1) !important;
 }
 
 [data-color-mode="light"] [class~="border-yellow-500/35"] {
@@ -1234,6 +1263,7 @@
 [data-color-mode="light"] [class~="text-white"][class~="bg-rose-500"],
 [data-color-mode="light"] [class~="text-white"][class~="bg-rose-600"],
 [data-color-mode="light"] [class~="text-white"][class~="bg-sky-600"],
+[data-color-mode="light"] [class~="text-white"][class~="bg-teal-500"],
 [data-color-mode="light"] [class~="text-white"][class~="from-cyan-500"],
 [data-color-mode="light"] [class~="text-white"][class~="from-emerald-500"],
 [data-color-mode="light"] [class~="text-white"][class~="from-emerald-600"],

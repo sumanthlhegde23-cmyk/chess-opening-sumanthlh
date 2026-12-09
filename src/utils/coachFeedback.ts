@@ -245,6 +245,21 @@ export function buildCoachFeedback(params: {
     };
   }
 
+  // 5b. EXCELLENT MOVE — Strong move very close to #1, optional concise note
+  if (classification === 'excellent') {
+    return {
+      showBestMoveSuggestion: hasDistinctBestMove,
+      showBestMoveArrow: hasDistinctBestMove,
+      playedSectionTitle: 'YOUR MOVE — EXCELLENT',
+      playedExplanation: `${playedSan} is an excellent move that ${playedPurpose} and stays almost completely equal to the engine's top choice.`,
+      bestMoveSectionTitle: hasDistinctBestMove ? 'BEST MOVE — ENGINE SUGGESTION' : undefined,
+      bestMoveHeadline: hasDistinctBestMove ? bestMoveHeadline : undefined,
+      bestMoveExplanation: hasDistinctBestMove
+        ? `The engine slightly edges ${bestMoveSan}, which ${bestMovePurpose}.`
+        : undefined,
+    };
+  }
+
   // 6. GOOD MOVE — Two explanations (why played move is good + why best move is stronger + arrow)
   if (classification === 'good') {
     return {

@@ -56,7 +56,7 @@ export const GrandmasterShowcaseHeader: React.FC<GrandmasterShowcaseHeaderProps>
             <Trophy className="w-4 h-4 text-amber-400 animate-pulse" />
             <span>Grandmaster Games</span>
             <span className="ml-1 px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-amber-500/30 text-amber-200 border border-amber-500/40">
-              {games.length} Games
+              {games.length} Verified
             </span>
           </button>
         </div>
@@ -73,8 +73,17 @@ export const GrandmasterShowcaseHeader: React.FC<GrandmasterShowcaseHeaderProps>
         )}
       </div>
 
-      {/* When Grandmaster Mode is Active: Game Selection Carousel */}
-      {viewMode === 'grandmaster' && (
+      {/* When Grandmaster Mode is Active: Game Selection Carousel or Transparent Empty Notice */}
+      {viewMode === 'grandmaster' && games.length === 0 && (
+        <div className="p-4 rounded-xl border border-zinc-800 bg-[#151821] text-xs text-zinc-300 space-y-1">
+          <div className="font-bold text-amber-300">No Verified Historical Games Archived Yet</div>
+          <p className="text-zinc-400 leading-relaxed">
+            Unverified or synthetic game records have been removed to guarantee historical accuracy. Only source-verified Grandmaster games are displayed here.
+          </p>
+        </div>
+      )}
+
+      {viewMode === 'grandmaster' && games.length > 0 && (
         <div className="space-y-2.5">
           <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-thin">
             {games.map((g, idx) => {
@@ -115,12 +124,16 @@ export const GrandmasterShowcaseHeader: React.FC<GrandmasterShowcaseHeaderProps>
                     <div className="text-xs font-bold text-zinc-100 truncate flex items-center gap-1">
                       <span className="w-2 h-2 rounded-full bg-zinc-200 inline-block shrink-0" />
                       <span className="truncate">{g.white}</span>
-                      <span className="text-[10px] font-mono text-zinc-400 font-normal">({g.whiteElo})</span>
+                      {g.whiteElo && (
+                        <span className="text-[10px] font-mono text-zinc-400 font-normal">({g.whiteElo})</span>
+                      )}
                     </div>
                     <div className="text-xs font-bold text-zinc-100 truncate flex items-center gap-1">
                       <span className="w-2 h-2 rounded-full bg-zinc-700 border border-zinc-500 inline-block shrink-0" />
                       <span className="truncate">{g.black}</span>
-                      <span className="text-[10px] font-mono text-zinc-400 font-normal">({g.blackElo})</span>
+                      {g.blackElo && (
+                        <span className="text-[10px] font-mono text-zinc-400 font-normal">({g.blackElo})</span>
+                      )}
                     </div>
                   </div>
 
@@ -163,9 +176,14 @@ export const GrandmasterShowcaseHeader: React.FC<GrandmasterShowcaseHeaderProps>
                   </div>
                 </div>
 
-                <div className="max-w-md text-xs text-amber-100/80 leading-relaxed font-sans border-l border-amber-500/20 pl-3">
-                  {activeGame.resultDescription}
-                </div>
+                  <div className="max-w-md text-xs text-amber-100/80 leading-relaxed font-sans border-l border-amber-500/20 pl-3 space-y-1">
+                    <div>{activeGame.resultDescription}</div>
+                    {activeGame.source_reference && (
+                      <div className="text-[10px] font-semibold text-emerald-300">
+                        Verified Source: {activeGame.source_reference}
+                      </div>
+                    )}
+                  </div>
               </div>
             </div>
           )}

@@ -74,6 +74,15 @@ export const MoveClassificationIcon: React.FC<MoveClassificationIconProps> = ({
           <Star className={`${iconSvgClass} fill-white text-white`} />
         </span>
       );
+    case 'excellent':
+      return (
+        <span
+          aria-hidden="true"
+          className={`inline-flex ${sizeClass} shrink-0 items-center justify-center rounded-full bg-teal-500 text-white shadow-sm ring-1 ring-teal-300/80`}
+        >
+          <Check className={`${iconSvgClass} stroke-[3] text-white`} />
+        </span>
+      );
     case 'good':
       return (
         <span

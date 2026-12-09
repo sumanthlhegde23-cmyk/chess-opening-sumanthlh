@@ -24,6 +24,8 @@ export const CoachFeedbackCard: React.FC<CoachFeedbackCardProps> = ({ classified
       ? 'border-blue-500/45 bg-blue-950/25'
       : classification === 'best'
       ? 'border-emerald-500/40 bg-emerald-950/20'
+      : classification === 'excellent'
+      ? 'border-teal-500/40 bg-teal-950/20'
       : classification === 'book'
       ? 'border-[#a97142]/50 bg-[#3d2612]/25'
       : classification === 'good'
