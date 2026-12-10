@@ -10,6 +10,8 @@ export interface CoachFeedback {
   bestMoveSectionTitle?: string;
   bestMoveHeadline?: string;
   bestMoveExplanation?: string;
+  whatHappensIfBest?: string;
+  whatYouAllowed?: string;
   punishmentNote?: string;
 }
 
@@ -275,25 +277,29 @@ export function buildCoachFeedback(params: {
     };
   }
 
-  // 7. INACCURACY — Two explanations (what went wrong + best alternative + arrow)
+  // 7. INACCURACY — Two explanations + 7-point tutor fields
   if (classification === 'inaccuracy') {
-    const oppNote = opponentBestReplySan
-      ? ` This allows the opponent to respond actively with ${opponentBestReplySan}.`
-      : '';
+    const allowedText = opponentBestReplySan
+      ? `Your opponent gains an active response with ${opponentBestReplySan}, taking over initiative.`
+      : `Your opponent gains extra breathing room and a slightly more comfortable position.`;
     return {
       showBestMoveSuggestion: hasDistinctBestMove,
       showBestMoveArrow: hasDistinctBestMove,
       playedSectionTitle: 'YOUR MOVE — INACCURACY (?!)',
-      playedExplanation: `${playedSan} slightly weakens your position (about -${lossPawns} eval) and misses a more accurate continuation.${oppNote}`,
+      playedExplanation: `You played ${playedSan}, which slightly weakens your position (about -${lossPawns} eval) and misses a more accurate continuation.`,
       bestMoveSectionTitle: hasDistinctBestMove ? 'BEST MOVE — ENGINE SUGGESTION' : undefined,
       bestMoveHeadline: hasDistinctBestMove ? bestMoveHeadline : undefined,
       bestMoveExplanation: hasDistinctBestMove
-        ? `${bestMoveSan} was stronger because it ${bestMovePurpose}, preserving a better balance.`
+        ? `${bestMoveSan} was stronger because it ${bestMovePurpose}.`
         : undefined,
+      whatHappensIfBest: hasDistinctBestMove
+        ? `Playing ${bestMoveSan} preserves roughly +${lossPawns} better evaluation and keeps your pieces more harmoniously placed.`
+        : undefined,
+      whatYouAllowed: allowedText,
     };
   }
 
-  // 8. MISTAKE — Two explanations (actual mistake + best alternative + arrow)
+  // 8. MISTAKE — Two explanations + 7-point tutor fields
   if (classification === 'mistake') {
     const hangingNote = findHangingPieceAfterMove(fenAfter, moverColor);
     const flawDetail = hangingNote
@@ -301,23 +307,27 @@ export function buildCoachFeedback(params: {
       : ` It concedes roughly -${lossPawns} in evaluation and hands over initiative.`;
     const punishment = opponentBestReplySan
       ? `Your opponent can exploit this with ${opponentBestReplySan}.`
-      : undefined;
+      : `Your opponent gains a clear tactical or positional advantage.`;
 
     return {
       showBestMoveSuggestion: hasDistinctBestMove,
       showBestMoveArrow: hasDistinctBestMove,
       playedSectionTitle: 'YOUR MOVE — MISTAKE (?)',
-      playedExplanation: `${playedSan} significantly worsens the position.${flawDetail}`,
+      playedExplanation: `You played ${playedSan}, which significantly worsens the position.${flawDetail}`,
       punishmentNote: punishment,
+      whatYouAllowed: punishment,
       bestMoveSectionTitle: hasDistinctBestMove ? 'BEST MOVE — ENGINE SUGGESTION' : undefined,
       bestMoveHeadline: hasDistinctBestMove ? bestMoveHeadline : undefined,
       bestMoveExplanation: hasDistinctBestMove
         ? `Playing ${bestMoveSan} instead ${bestMovePurpose} and avoids giving the opponent counterplay.`
         : undefined,
+      whatHappensIfBest: hasDistinctBestMove
+        ? `With ${bestMoveSan}, you avoid the -${lossPawns} evaluation drop and maintain a solid, fighting position.`
+        : undefined,
     };
   }
 
-  // 9. BLUNDER — Detailed error + concrete punishment + best alternative + arrow
+  // 9. BLUNDER — Detailed error + concrete punishment + 7-point tutor fields
   const sign = moverColor === 'w' ? 1 : -1;
   const allowsForcedMate = evalAfterMate !== undefined && evalAfterMate * sign < 0;
   const hangingNote = findHangingPieceAfterMove(fenAfter, moverColor);
@@ -343,12 +353,17 @@ export function buildCoachFeedback(params: {
     showBestMoveSuggestion: hasDistinctBestMove,
     showBestMoveArrow: hasDistinctBestMove,
     playedSectionTitle: 'YOUR MOVE — BLUNDER (??)',
-    playedExplanation: `${playedSan} is a major blunder. ${blunderDetail}`,
+    playedExplanation: `You played ${playedSan}, which is a major blunder. ${blunderDetail}`,
     punishmentNote,
+    whatYouAllowed:
+      punishmentNote || 'Your opponent gains a decisive winning advantage immediately.',
     bestMoveSectionTitle: hasDistinctBestMove ? 'BEST MOVE — ENGINE SUGGESTION' : undefined,
     bestMoveHeadline: hasDistinctBestMove ? bestMoveHeadline : undefined,
     bestMoveExplanation: hasDistinctBestMove
       ? `${bestMoveSan} was the correct move in this position — it ${bestMovePurpose} and prevents the tactical collapse.`
+      : undefined,
+    whatHappensIfBest: hasDistinctBestMove
+      ? `If you play ${bestMoveSan}, you neutralize the opponent's threat and save roughly ${lossPawns} points of evaluation.`
       : undefined,
   };
 }

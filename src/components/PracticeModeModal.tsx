@@ -2824,7 +2824,7 @@ export const PracticeModeModal: React.FC<PracticeModeModalProps> = ({
           ) : (
           <>
           {/* Top Board & Status Layout (Used for Board Editor & Opening Explorer) */}
-          <div className={`flex flex-col items-center justify-center gap-5 ${activeTab === 'play_engine' || activeTab === 'solo' || (activeTab === 'puzzles' && !isPuzzleActive) ? 'hidden' : 'lg:flex-row lg:items-start'}`}>
+          <div className={`flex flex-col items-center justify-center gap-5 ${activeTab === 'play_engine' || activeTab === 'solo' || (activeTab === 'puzzles' && !isPuzzleActive) || (activeTab === 'editor' && editorSubMode === 'pgn') ? 'hidden' : 'lg:flex-row lg:items-start'}`}>
             {/* Left Column: Board + Dedicated Bottom-of-Board FEN Bar */}
             <div className="flex flex-col items-center gap-2.5 w-full max-w-[380px] sm:max-w-[420px]">
               {previewFen && (
@@ -3489,7 +3489,14 @@ export const PracticeModeModal: React.FC<PracticeModeModalProps> = ({
 
                 {/* PGN IMPORT & FULL GAME ANALYSIS SUB-MODE */}
                 {editorSubMode === 'pgn' ? (
-                  <PgnAnalysisPanel onSyncBoard={handleSyncBoardFromPgn} />
+                  <PgnAnalysisPanel
+                    boardTheme={boardTheme}
+                    onGoBackHome={() => {
+                      handleReturnToPracticeHome();
+                      onClose();
+                    }}
+                    onSyncBoard={handleSyncBoardFromPgn}
+                  />
                 ) : (
                 <>
                 {/* Castling Rights & En Passant Controls in Board Editor Mode */}

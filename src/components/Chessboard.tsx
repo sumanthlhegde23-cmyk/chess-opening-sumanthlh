@@ -426,7 +426,7 @@ export const Chessboard: React.FC<ChessboardProps> = ({
                 refY="2.0"
                 orient="auto"
               >
-                <polygon points="0 0, 4.0 2.0, 0 4.0" fill="#14b8a6" fillOpacity="0.96" />
+                <polygon points="0 0, 4.0 2.0, 0 4.0" fill="#22c55e" fillOpacity="0.96" />
               </marker>
             </defs>
 
@@ -472,7 +472,7 @@ export const Chessboard: React.FC<ChessboardProps> = ({
                   y1={suggestedLine.y1}
                   x2={suggestedLine.x2}
                   y2={suggestedLine.y2}
-                  stroke="#14b8a6"
+                  stroke="#22c55e"
                   strokeOpacity="0.96"
                   strokeWidth="1.4"
                   strokeLinecap="round"
