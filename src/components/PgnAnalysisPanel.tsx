@@ -37,7 +37,12 @@ import {
   buildFullGameAnalysisReport,
   FullGameAnalysisReport,
 } from '../utils/gameAnalysisReport';
-import { analyzePositionStockfish18 } from '../utils/stockfishService';
+import {
+  ANALYSIS_MODE_PROFILES,
+  AnalysisMode,
+  analyzePositionStockfish18,
+  getStockfishCapabilities,
+} from '../utils/stockfishService';
 import {
   MoveClassificationBadge,
   MoveClassificationIcon,
@@ -238,7 +243,12 @@ export const PgnAnalysisPanel: React.FC<PgnAnalysisPanelProps> = ({
   const [isFlipped, setIsFlipped] = useState<boolean>(false);
 
   const [isAnalyzing, setIsAnalyzing] = useState<boolean>(false);
-  const [progress, setProgress] = useState<{ completed: number; total: number } | null>(null);
+  const [analysisMode, setAnalysisMode] = useState<AnalysisMode>('deep');
+  const [progress, setProgress] = useState<{
+    completed: number;
+    total: number;
+    currentDepth?: number;
+  } | null>(null);
   const [analysisError, setAnalysisError] = useState<string | null>(null);
 
   // Best-move / PV visual demonstration state (never mutates actual game moves)
@@ -381,8 +391,10 @@ export const PgnAnalysisPanel: React.FC<PgnAnalysisPanelProps> = ({
 
       const { moves: classifiedMoves } = await analyzeMovesWithClassification(inputs, {
         signal: controller.signal,
+        analysisMode,
         enableBookMoves: true,
-        onProgress: (completed, total) => setProgress({ completed, total }),
+        onProgress: (completed, total, currentDepth) =>
+          setProgress({ completed, total, currentDepth }),
       });
 
       if (controller.signal.aborted) return;
@@ -401,7 +413,7 @@ export const PgnAnalysisPanel: React.FC<PgnAnalysisPanelProps> = ({
         setIsAnalyzing(false);
       }
     }
-  }, [pgnText]);
+  }, [pgnText, analysisMode]);
 
   const handleUploadPgnFile = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -484,14 +496,20 @@ export const PgnAnalysisPanel: React.FC<PgnAnalysisPanelProps> = ({
 
     setIsLoadingPv(true);
     try {
-      let pvSans: string[] = [];
-      try {
-        const analysis = await analyzePositionStockfish18(currentClassified.fenBefore);
-        if (analysis?.pv && analysis.pv.length > 0) {
-          pvSans = analysis.pv;
+      let pvSans: string[] =
+        currentClassified.bestLinePv && currentClassified.bestLinePv.length > 0
+          ? currentClassified.bestLinePv
+          : [];
+
+      if (pvSans.length === 0) {
+        try {
+          const analysis = await analyzePositionStockfish18(currentClassified.fenBefore);
+          if (analysis?.pv && analysis.pv.length > 0) {
+            pvSans = analysis.pv;
+          }
+        } catch {
+          // fallback to bestMoveFrom/To below
         }
-      } catch {
-        // fallback to bestMoveFrom/To below
       }
 
       const steps = buildLegalPvSteps(
@@ -656,7 +674,8 @@ export const PgnAnalysisPanel: React.FC<PgnAnalysisPanelProps> = ({
               <div className="flex items-center justify-between text-xs font-bold text-cyan-200">
                 <span className="flex items-center gap-2">
                   <Loader2 className="h-4 w-4 animate-spin text-cyan-400" />
-                  Stockfish analyzing game...
+                  Stockfish 19 NNUE ({ANALYSIS_MODE_PROFILES[analysisMode].shortLabel})
+                  {progress.currentDepth ? ` • Depth ${progress.currentDepth}` : ''}
                 </span>
                 <span>
                   {progress.completed} / {progress.total} moves
@@ -672,6 +691,47 @@ export const PgnAnalysisPanel: React.FC<PgnAnalysisPanelProps> = ({
               </div>
             </div>
           )}
+
+          {/* Adaptive Analysis Depth Mode Selector */}
+          <div className="space-y-1.5">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+              <span className="font-black uppercase tracking-wider text-zinc-400">
+                Engine Analysis Depth
+              </span>
+              <span className="text-[10px] font-semibold text-emerald-400/90">
+                {getStockfishCapabilities().engineName} • NNUE Active • Hash{' '}
+                {getStockfishCapabilities().configuredHashMb}MB
+              </span>
+            </div>
+            <div className="grid grid-cols-3 gap-1.5">
+              {(['quick', 'deep', 'maximum'] as AnalysisMode[]).map((modeKey) => {
+                const prof = ANALYSIS_MODE_PROFILES[modeKey];
+                const active = analysisMode === modeKey;
+                return (
+                  <button
+                    key={modeKey}
+                    type="button"
+                    id={`btn-pgn-mode-${modeKey}`}
+                    disabled={isAnalyzing}
+                    onClick={() => setAnalysisMode(modeKey)}
+                    className={`rounded-xl border px-2.5 py-2 text-left transition-all cursor-pointer disabled:opacity-50 ${
+                      active
+                        ? 'border-emerald-400 bg-emerald-500/15 text-white shadow-sm'
+                        : 'border-zinc-800 bg-[#0d1018] text-zinc-400 hover:border-zinc-700 hover:text-zinc-200'
+                    }`}
+                  >
+                    <div className="text-xs font-black">{prof.shortLabel}</div>
+                    <div className="text-[10px] text-zinc-400">
+                      D{prof.targetDepth}–{prof.criticalDepth} • PV{prof.multiPv}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+            <p className="text-[10px] text-zinc-500">
+              {ANALYSIS_MODE_PROFILES[analysisMode].description}
+            </p>
+          </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
             <button
@@ -1059,6 +1119,11 @@ export const PgnAnalysisPanel: React.FC<PgnAnalysisPanelProps> = ({
               </span>
               <span className="block text-[10px] font-bold text-zinc-400">
                 Eval: {formatEvalDisplay(currentEvalCp, currentEvalLabel)}
+                {currentClassified?.searchDepth
+                  ? ` • Depth ${currentClassified.searchDepth}${
+                      currentClassified.wasCriticalDeepSearch ? ' (Deep)' : ''
+                    }`
+                  : ''}
               </span>
             </div>
 
@@ -1321,6 +1386,38 @@ export const PgnAnalysisPanel: React.FC<PgnAnalysisPanelProps> = ({
               )}
             </div>
           )}
+
+          {/* Engine MultiPV Candidate Moves Strip (when available) */}
+          {currentClassified &&
+            currentClassified.topCandidates &&
+            currentClassified.topCandidates.length > 1 && (
+              <div className="pt-2 border-t border-zinc-800/80 space-y-1.5">
+                <div className="flex items-center justify-between text-[10px] font-black uppercase tracking-wider text-zinc-400">
+                  <span>Engine Top Candidate Lines (MultiPV {currentClassified.topCandidates.length})</span>
+                  {currentClassified.searchDepth ? (
+                    <span className="text-cyan-400">Depth {currentClassified.searchDepth}</span>
+                  ) : null}
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {currentClassified.topCandidates.slice(0, 5).map((cand, idx) => (
+                    <span
+                      key={`${cand.uci}-${idx}`}
+                      className={`inline-flex items-center gap-1.5 rounded-lg border px-2 py-1 font-mono text-[11px] ${
+                        cand.san === currentClassified.san
+                          ? 'border-emerald-400/60 bg-emerald-500/15 text-emerald-200 font-black'
+                          : 'border-zinc-800 bg-[#0d1018] text-zinc-300'
+                      }`}
+                    >
+                      <span className="text-zinc-500">#{idx + 1}</span>
+                      <span>{cand.san}</span>
+                      <span className="text-zinc-400">
+                        ({formatEvalDisplay(cand.scoreCp, cand.mate !== undefined ? `${cand.mate > 0 ? '+' : '-'}M${Math.abs(cand.mate)}` : undefined)})
+                      </span>
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )}
 
           {/* Prompt to view final Analysis Completion Screen when at last move */}
           {currentPly >= maxPly && maxPly > 0 && (

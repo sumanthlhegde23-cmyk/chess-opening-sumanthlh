@@ -1,5 +1,8 @@
 import { Chess, Color, PieceSymbol, Square } from 'chess.js';
 import {
+  ANALYSIS_MODE_PROFILES,
+  AnalysisMode,
+  EvaluatedCandidateMove,
   evaluatePositionTopMoves,
   formatEvalScore,
   PositionEvalResult,
@@ -256,6 +259,11 @@ export interface ClassifiedMoveResult {
   openingName?: string;
   movementDetails: MoveMovementDetails;
   coachFeedback: CoachFeedback;
+  searchDepth?: number;
+  bestLinePv?: string[];
+  playedContinuationPv?: string[];
+  topCandidates?: EvaluatedCandidateMove[];
+  wasCriticalDeepSearch?: boolean;
 }
 
 export interface MoveClassificationSummary {
@@ -452,37 +460,53 @@ export function classifyMoveFromEvaluations(params: {
     secondBestMates = secondBestMateMover !== undefined && secondBestMateMover > 0;
   }
 
+  // Look up the played move directly in MultiPV candidates if Stockfish evaluated it at fenBefore
+  const playedCandidate = evalBefore.candidates?.find(
+    (c) => c.san === san || c.uci === playedUciPrefix || c.uci.startsWith(playedUciPrefix)
+  );
+
   // When alphaBeta fallback evaluated all candidate moves at the exact same search depth,
   // use the apples-to-apples score for the played move.
   const sameDepthPlayed =
     evalBefore.source === 'alphabeta' ? evalBefore.moveScores?.[san] : undefined;
 
-  let afterEvalMoverCp = deliveredCheckmate
-    ? 10000
-    : sameDepthPlayed
-    ? sameDepthPlayed.scoreCp * sign
-    : evalAfter.evalCp * sign;
-  const afterMateMover = deliveredCheckmate
-    ? 1
-    : sameDepthPlayed
-    ? sameDepthPlayed.mate !== undefined
-      ? sameDepthPlayed.mate * sign
-      : undefined
-    : evalAfter.mate !== undefined
-    ? evalAfter.mate * sign
-    : undefined;
+  const evalAfterMoverCpRaw = evalAfter.evalCp * sign;
+  const evalAfterMateMoverRaw =
+    evalAfter.mate !== undefined ? evalAfter.mate * sign : undefined;
 
-  // CRITICAL ANTI-NOISE CLAMP:
-  // If the played move is NOT the engine's #1 best move and MultiPV found a #2 move,
-  // by definition no non-#1 move can score higher than the #2 move at fenBefore.
-  // Clamping prevents 1-ply horizon noise from falsely labeling non-best moves as "Best Move"!
-  if (
-    !isExactBestMove &&
-    !deliveredCheckmate &&
-    secondBestEvalMoverCp !== undefined &&
-    afterMateMover === undefined
-  ) {
-    afterEvalMoverCp = Math.min(afterEvalMoverCp, secondBestEvalMoverCp);
+  let afterEvalMoverCp: number;
+  let afterMateMover: number | undefined;
+
+  if (deliveredCheckmate) {
+    afterEvalMoverCp = 10000;
+    afterMateMover = 1;
+  } else if (sameDepthPlayed) {
+    afterEvalMoverCp = sameDepthPlayed.scoreCp * sign;
+    afterMateMover =
+      sameDepthPlayed.mate !== undefined ? sameDepthPlayed.mate * sign : undefined;
+  } else if (playedCandidate && evalBefore.source === 'stockfish') {
+    const candMoverCp = playedCandidate.scoreCp * sign;
+    const candMateMover =
+      playedCandidate.mate !== undefined ? playedCandidate.mate * sign : undefined;
+    // If evalAfter was searched deeper than evalBefore (e.g. deep sacrifice verification),
+    // trust the deeper evaluation; otherwise use the stronger of same-depth candidate & evalAfter
+    // so a sound sacrifice is NEVER artificially penalized by a shallow horizon!
+    if (evalAfter.depth > evalBefore.depth) {
+      afterEvalMoverCp = evalAfterMoverCpRaw;
+      afterMateMover = evalAfterMateMoverRaw;
+    } else if (evalAfterMateMoverRaw !== undefined && evalAfterMateMoverRaw > 0) {
+      afterEvalMoverCp = evalAfterMoverCpRaw;
+      afterMateMover = evalAfterMateMoverRaw;
+    } else {
+      afterEvalMoverCp = Math.max(candMoverCp, evalAfterMoverCpRaw);
+      afterMateMover = candMateMover ?? evalAfterMateMoverRaw;
+    }
+  } else {
+    // CRITICAL FIX: Do NOT clamp afterEvalMoverCp down to secondBestEvalMoverCp!
+    // Clamping destroyed deep sacrifices that weren't #1 at shallow fenBefore but proved
+    // winning 1 ply deeper at fenAfter — turning Brilliant sacrifices into false Blunders!
+    afterEvalMoverCp = evalAfterMoverCpRaw;
+    afterMateMover = evalAfterMateMoverRaw;
   }
 
   const wpAfter = evalToWinProbability(afterEvalMoverCp, afterMateMover);
@@ -537,8 +561,49 @@ export function classifyMoveFromEvaluations(params: {
     return { classification: 'good', evalLossCp, winProbLoss, isSacrifice, isOnlyMove: false };
   }
 
-  // 2. Top-move tier (Brilliant / Great / Best)
-  // Strict tolerance so ordinary moves that drop 10-50cp are classified as Good, NOT Best!
+  // 2. Brilliant Move (!!) check — verified sound sacrifice (even if #2 within 30cp in complex tactics)
+  // A sound sacrifice that holds equality/advantage or forces mate must NEVER be misclassified as a blunder.
+  const brilliantSoundnessOk =
+    isExactBestMove ||
+    deliveredCheckmate ||
+    (afterMateMover !== undefined && afterMateMover > 0) ||
+    (evalLossCp <= 30 && winProbLoss <= 3.0);
+  const brilliantEvalFloor =
+    (afterMateMover !== undefined && afterMateMover > 0) ||
+    wpAfter >= 44 ||
+    afterEvalMoverCp >= -30;
+  const isForcingMateSacrifice =
+    isSacrifice &&
+    afterMateMover !== undefined &&
+    afterMateMover > 0 &&
+    afterMateMover <= 4;
+  const notAlreadyTrivial = wpBefore < 94 || isUniqueMateFind || isForcingMateSacrifice;
+  const hasTacticalJustification =
+    isUniqueMateFind ||
+    isForcingMateSacrifice ||
+    isExactBestMove ||
+    secondBestWpGap >= CLASSIFICATION_THRESHOLDS.brilliantMinSecondBestWpGap ||
+    secondBestCpGap >= CLASSIFICATION_THRESHOLDS.brilliantMinSecondBestCpGap ||
+    afterEvalMoverCp >= 100;
+
+  if (
+    isSacrifice &&
+    brilliantSoundnessOk &&
+    brilliantEvalFloor &&
+    notAlreadyTrivial &&
+    hasTacticalJustification
+  ) {
+    return {
+      classification: 'brilliant',
+      evalLossCp,
+      winProbLoss,
+      isSacrifice: true,
+      isOnlyMove,
+    };
+  }
+
+  // 2b. Top-move tier (Great / Best)
+  // Strict tolerance so ordinary moves that drop 10-50cp are classified as Excellent/Good, NOT Best!
   const isTopMoveQuality =
     isExactBestMove ||
     deliveredCheckmate ||
@@ -546,23 +611,6 @@ export function classifyMoveFromEvaluations(params: {
       evalLossCp <= CLASSIFICATION_THRESHOLDS.bestMaxCpLoss);
 
   if (isTopMoveQuality) {
-    const brilliantEvalFloor = wpAfter >= 42 || afterEvalMoverCp >= -40;
-    const notAlreadyTrivial = wpBefore < 95 || isUniqueMateFind;
-    const hasTacticalSeparation =
-      isUniqueMateFind ||
-      secondBestWpGap >= CLASSIFICATION_THRESHOLDS.brilliantMinSecondBestWpGap ||
-      secondBestCpGap >= CLASSIFICATION_THRESHOLDS.brilliantMinSecondBestCpGap;
-
-    if (isSacrifice && brilliantEvalFloor && notAlreadyTrivial && hasTacticalSeparation) {
-      return {
-        classification: 'brilliant',
-        evalLossCp,
-        winProbLoss,
-        isSacrifice: true,
-        isOnlyMove,
-      };
-    }
-
     const greatEvalRange = wpAfter >= 35 && (wpBefore < 95 || isUniqueMateFind);
     if (isOnlyMove && greatEvalRange) {
       return {
@@ -705,15 +753,18 @@ export function summarizeClassificationsByColor(
 
 /**
  * Shared game/puzzle move analysis pipeline with genuine opening-book detection,
- * piece movement metadata, and accurate MultiPV engine classification.
+ * piece movement metadata, MultiPV 3-5 engine evaluation, and two-stage deep
+ * verification for critical positions & tactical sacrifices.
  */
 export async function analyzeMovesWithClassification(
   moves: MoveToClassifyInput[],
   options: {
-    onProgress?: (completed: number, total: number) => void;
+    onProgress?: (completed: number, total: number, currentDepth?: number) => void;
     signal?: AbortSignal;
+    analysisMode?: AnalysisMode;
     movetimeMs?: number;
     depth?: number;
+    multiPv?: number;
     useWorker?: boolean;
     enableBookMoves?: boolean;
   } = {}
@@ -725,6 +776,11 @@ export async function analyzeMovesWithClassification(
   const total = moves.length;
   const bookEnabled = options.enableBookMoves !== false;
   let leftOpeningBook = false;
+
+  const profile = ANALYSIS_MODE_PROFILES[options.analysisMode ?? 'quick'];
+  const baseDepth = options.depth ?? profile.targetDepth;
+  const baseMovetimeMs = options.movetimeMs ?? profile.movetimeMs;
+  const baseMultiPv = options.multiPv ?? profile.multiPv;
 
   for (let i = 0; i < moves.length; i++) {
     if (options.signal?.aborted) {
@@ -752,9 +808,10 @@ export async function analyzeMovesWithClassification(
       }
     }
 
-    const evalBefore = await evaluatePositionTopMoves(item.fenBefore, {
-      movetimeMs: options.movetimeMs ?? 150,
-      depth: options.depth,
+    let evalBefore = await evaluatePositionTopMoves(item.fenBefore, {
+      movetimeMs: baseMovetimeMs,
+      depth: baseDepth,
+      multiPv: baseMultiPv,
       useWorker: options.useWorker,
     });
 
@@ -762,13 +819,14 @@ export async function analyzeMovesWithClassification(
       throw new Error('Analysis cancelled');
     }
 
-    const evalAfter = await evaluatePositionTopMoves(item.fenAfter, {
-      movetimeMs: options.movetimeMs ?? 150,
-      depth: options.depth,
+    let evalAfter = await evaluatePositionTopMoves(item.fenAfter, {
+      movetimeMs: baseMovetimeMs,
+      depth: baseDepth,
+      multiPv: baseMultiPv,
       useWorker: options.useWorker,
     });
 
-    const classified = classifyMoveFromEvaluations({
+    let classified = classifyMoveFromEvaluations({
       fenBefore: item.fenBefore,
       fenAfter: item.fenAfter,
       san: item.san,
@@ -779,6 +837,54 @@ export async function analyzeMovesWithClassification(
       evalAfter,
       isBookMove: isBook,
     });
+
+    // TWO-STAGE CRITICAL / SACRIFICE DEEP VERIFICATION:
+    // Whenever a move involves a tactical sacrifice OR a major eval drop (mistake/blunder),
+    // re-search both positions deeper so deep sacrifices are never misclassified as blunders
+    // due to shallow search horizon!
+    let wasCriticalDeepSearch = false;
+    const isCriticalPosition =
+      !isBook &&
+      evalBefore.source === 'stockfish' &&
+      (classified.isSacrifice ||
+        classified.classification === 'blunder' ||
+        classified.classification === 'mistake' ||
+        classified.evalLossCp >= 110);
+
+    if (isCriticalPosition && !options.signal?.aborted) {
+      wasCriticalDeepSearch = true;
+      evalBefore = await evaluatePositionTopMoves(item.fenBefore, {
+        movetimeMs: profile.criticalMovetimeMs,
+        depth: profile.criticalDepth,
+        multiPv: Math.min(5, Math.max(baseMultiPv, 4)),
+        useWorker: options.useWorker,
+        forceRefresh: true,
+      });
+
+      if (options.signal?.aborted) {
+        throw new Error('Analysis cancelled');
+      }
+
+      evalAfter = await evaluatePositionTopMoves(item.fenAfter, {
+        movetimeMs: profile.criticalMovetimeMs,
+        depth: profile.criticalDepth,
+        multiPv: Math.min(5, Math.max(baseMultiPv, 4)),
+        useWorker: options.useWorker,
+        forceRefresh: true,
+      });
+
+      classified = classifyMoveFromEvaluations({
+        fenBefore: item.fenBefore,
+        fenAfter: item.fenAfter,
+        san: item.san,
+        from: item.from,
+        to: item.to,
+        moverColor: item.color,
+        evalBefore,
+        evalAfter,
+        isBookMove: isBook,
+      });
+    }
 
     // Resolve engine's recommended best move strictly from the original position (fenBefore)
     let bestMoveSan: string | null = evalBefore.bestMove?.san ?? null;
@@ -831,6 +937,8 @@ export async function analyzeMovesWithClassification(
       openingName,
     });
 
+    const achievedDepth = Math.max(evalBefore.depth || 0, evalAfter.depth || 0);
+
     results.push({
       ply: item.ply,
       moveNumber: item.moveNumber,
@@ -858,9 +966,14 @@ export async function analyzeMovesWithClassification(
       openingName,
       movementDetails,
       coachFeedback,
+      searchDepth: achievedDepth,
+      bestLinePv: evalBefore.bestMove?.pvSan,
+      playedContinuationPv: evalAfter.bestMove?.pvSan,
+      topCandidates: evalBefore.candidates,
+      wasCriticalDeepSearch,
     });
 
-    options.onProgress?.(i + 1, total);
+    options.onProgress?.(i + 1, total, achievedDepth);
 
     // Yield to browser paint/event loop so UI remains responsive
     await new Promise<void>((resolve) => setTimeout(resolve, 0));

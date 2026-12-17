@@ -1161,7 +1161,8 @@
 [data-color-mode="light"] [class~="text-emerald-300/90"],
 [data-color-mode="light"] [class~="text-emerald-400"],
 [data-color-mode="light"] [class~="text-emerald-400/70"],
-[data-color-mode="light"] [class~="text-emerald-400/80"] {
+[data-color-mode="light"] [class~="text-emerald-400/80"],
+[data-color-mode="light"] [class~="text-emerald-400/90"] {
   color: var(--lm-emerald) !important;
 }
 

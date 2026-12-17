@@ -533,14 +533,171 @@ export function explainPlayedMove(fen: string, san: string): MoveExplanationItem
   }
 }
 
-type UciPvLine = { uci: string; score?: number; mate?: number };
-type UciSearchResult = { bestMove: string; score?: number; mate?: number; pvLines?: UciPvLine[] };
+export type AnalysisMode = 'quick' | 'deep' | 'maximum';
+
+export interface AnalysisModeProfile {
+  mode: AnalysisMode;
+  label: string;
+  shortLabel: string;
+  targetDepth: number;
+  movetimeMs: number;
+  criticalDepth: number;
+  criticalMovetimeMs: number;
+  multiPv: number;
+  description: string;
+}
+
+export const ANALYSIS_MODE_PROFILES: Record<AnalysisMode, AnalysisModeProfile> = {
+  quick: {
+    mode: 'quick',
+    label: 'Quick Analysis',
+    shortLabel: 'Quick',
+    targetDepth: 16,
+    movetimeMs: 450,
+    criticalDepth: 20,
+    criticalMovetimeMs: 1100,
+    multiPv: 3,
+    description: 'Fast Stockfish 19 NNUE scan (Depth 16, Critical 20, MultiPV 3)',
+  },
+  deep: {
+    mode: 'deep',
+    label: 'Deep Analysis',
+    shortLabel: 'Deep',
+    targetDepth: 19,
+    movetimeMs: 1100,
+    criticalDepth: 23,
+    criticalMovetimeMs: 2500,
+    multiPv: 4,
+    description: 'Tournament-grade analysis with deep sacrifice verification (Depth 19, Critical 23, MultiPV 4)',
+  },
+  maximum: {
+    mode: 'maximum',
+    label: 'Maximum Practical Analysis',
+    shortLabel: 'Max',
+    targetDepth: 22,
+    movetimeMs: 2400,
+    criticalDepth: 26,
+    criticalMovetimeMs: 4500,
+    multiPv: 5,
+    description: 'Deepest practical browser search for complex tactics & sacrifices (Depth 22, Critical 26, MultiPV 5)',
+  },
+};
+
+export interface StockfishCapabilities {
+  engineName: string;
+  nnueEnabled: boolean;
+  nnueFile: string;
+  maxThreads: number;
+  configuredThreads: number;
+  configuredHashMb: number;
+  moveOverheadMs: number;
+  wasmSimdSupported: boolean;
+  sharedArrayBufferSupported: boolean;
+}
+
+function detectAdaptiveHardwareConfig(maxSupportedThreads: number): {
+  threads: number;
+  hashMb: number;
+  moveOverheadMs: number;
+  wasmSimdSupported: boolean;
+  sharedArrayBufferSupported: boolean;
+} {
+  const nav = typeof navigator !== 'undefined' ? (navigator as Navigator & { deviceMemory?: number }) : undefined;
+  const hwThreads = nav?.hardwareConcurrency ?? 2;
+  const deviceMemGb = nav?.deviceMemory ?? 4;
+  const sharedArrayBufferSupported =
+    typeof SharedArrayBuffer !== 'undefined' &&
+    typeof crossOriginIsolated !== 'undefined' &&
+    crossOriginIsolated;
+
+  // Detect WebAssembly SIMD support cleanly
+  let wasmSimdSupported = false;
+  try {
+    if (typeof WebAssembly !== 'undefined' && typeof WebAssembly.validate === 'function') {
+      // Minimal valid WASM module with v128.const SIMD instruction
+      wasmSimdSupported = WebAssembly.validate(
+        new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0, 1, 5, 1, 96, 0, 1, 123, 3, 2, 1, 0, 10, 10, 1, 8, 0, 65, 0, 253, 15, 253, 98, 11])
+      );
+    }
+  } catch {
+    wasmSimdSupported = false;
+  }
+
+  // Adaptive Threads: never exceed engine maxThreads, leave 1 core free for UI responsiveness
+  const threads =
+    maxSupportedThreads > 1 && sharedArrayBufferSupported
+      ? Math.max(1, Math.min(maxSupportedThreads, hwThreads - 1, 4))
+      : 1;
+
+  // Adaptive Hash: respect mobile RAM constraints while giving desktop generous TT memory
+  let hashMb = 64;
+  if (deviceMemGb <= 2) {
+    hashMb = 32;
+  } else if (deviceMemGb <= 4) {
+    hashMb = 48;
+  } else if (deviceMemGb >= 8) {
+    hashMb = 128;
+  }
+
+  return {
+    threads,
+    hashMb,
+    moveOverheadMs: 10,
+    wasmSimdSupported,
+    sharedArrayBufferSupported,
+  };
+}
+
+let engineCapabilities: StockfishCapabilities = {
+  engineName: 'Stockfish 19 Lite WASM',
+  nnueEnabled: true,
+  nnueFile: 'nn-61e7af4bb97d.nnue',
+  maxThreads: 1,
+  ...(() => {
+    const hw = detectAdaptiveHardwareConfig(1);
+    return {
+      configuredThreads: hw.threads,
+      configuredHashMb: hw.hashMb,
+      moveOverheadMs: hw.moveOverheadMs,
+      wasmSimdSupported: hw.wasmSimdSupported,
+      sharedArrayBufferSupported: hw.sharedArrayBufferSupported,
+    };
+  })(),
+};
+
+export function getStockfishCapabilities(): StockfishCapabilities {
+  return { ...engineCapabilities };
+}
+
+type UciPvLine = {
+  uci: string;
+  pvUci: string[];
+  score?: number;
+  mate?: number;
+  depth?: number;
+  seldepth?: number;
+  nodes?: number;
+  nps?: number;
+};
+
+type UciSearchResult = {
+  bestMove: string;
+  score?: number;
+  mate?: number;
+  depth: number;
+  seldepth?: number;
+  nodes?: number;
+  nps?: number;
+  pvLines?: UciPvLine[];
+};
 
 export interface EvaluatedCandidateMove {
   uci: string;
   san: string;
   scoreCp: number; // White's perspective in centipawns
   mate?: number; // White's perspective: +N = White mates in N, -N = Black mates in N
+  pvSan?: string[]; // Validated SAN principal variation starting with this candidate
+  depth?: number;
 }
 
 export interface PositionEvalResult {
@@ -549,15 +706,20 @@ export interface PositionEvalResult {
   legalMoveCount: number;
   bestMove: EvaluatedCandidateMove | null;
   secondBestMove: EvaluatedCandidateMove | null;
+  candidates: EvaluatedCandidateMove[];
   evalCp: number; // White's perspective in centipawns
   mate?: number; // White's perspective
   evalLabel: string;
+  depth: number;
+  seldepth?: number;
+  nodes?: number;
+  nps?: number;
   source: 'stockfish' | 'alphabeta' | 'terminal';
   moveScores?: Record<string, { scoreCp: number; mate?: number }>;
 }
 
 const positionEvalCache = new Map<string, PositionEvalResult>();
-const MAX_EVAL_CACHE_SIZE = 600;
+const MAX_EVAL_CACHE_SIZE = 800;
 
 function getEvalCacheKey(fen: string): string {
   return fen.trim().split(/\s+/).slice(0, 4).join(' ');
@@ -576,6 +738,21 @@ export function formatEvalScore(scoreCp: number, mate?: number): string {
   return pawns >= 0 ? `+${pawns.toFixed(2)}` : pawns.toFixed(2);
 }
 
+// Optional external UCI runner hook (used by Node.js real-Stockfish test & benchmark suite)
+type ExternalUciSearchFn = (params: {
+  fen: string;
+  multiPv: number;
+  depth: number;
+  movetimeMs: number;
+  timeoutMs: number;
+}) => Promise<UciSearchResult>;
+
+let externalUciRunner: ExternalUciSearchFn | null = null;
+
+export function setExternalStockfishRunner(runner: ExternalUciSearchFn | null): void {
+  externalUciRunner = runner;
+}
+
 let stockfishWorker: Worker | null = null;
 let stockfishReady: Promise<void> | null = null;
 let resolveStockfishReady: (() => void) | null = null;
@@ -586,6 +763,10 @@ let activeUciSearch: {
   reject: (error: Error) => void;
   score?: number;
   mate?: number;
+  depth: number;
+  seldepth?: number;
+  nodes?: number;
+  nps?: number;
   pvMap: Map<number, UciPvLine>;
 } | null = null;
 let stockfishQueue: Promise<void> = Promise.resolve();
@@ -607,7 +788,28 @@ function getStockfishWorker(): Promise<void> {
     worker.onmessage = (event: MessageEvent<string>) => {
       const lines = String(event.data).split(/\r?\n/);
       for (const line of lines) {
-        if (line === 'uciok') {
+        if (line.startsWith('id name ')) {
+          engineCapabilities.engineName = line.slice('id name '.length).trim();
+        } else if (line.startsWith('option name Threads ')) {
+          const maxMatch = line.match(/\bmax (\d+)/);
+          if (maxMatch) {
+            const maxT = Math.max(1, Number(maxMatch[1]));
+            engineCapabilities.maxThreads = maxT;
+            const hw = detectAdaptiveHardwareConfig(maxT);
+            engineCapabilities.configuredThreads = hw.threads;
+            engineCapabilities.configuredHashMb = hw.hashMb;
+          }
+        } else if (line.startsWith('option name EvalFile ')) {
+          const defMatch = line.match(/\bdefault (\S+)/);
+          if (defMatch) {
+            engineCapabilities.nnueFile = defMatch[1];
+            engineCapabilities.nnueEnabled = true;
+          }
+        } else if (line.includes('NNUE evaluation using ')) {
+          engineCapabilities.nnueEnabled = true;
+          const netMatch = line.match(/NNUE evaluation using (\S+)/);
+          if (netMatch) engineCapabilities.nnueFile = netMatch[1];
+        } else if (line === 'uciok') {
           resolveUciReady?.();
           resolveUciReady = null;
         } else if (line === 'readyok') {
@@ -615,13 +817,31 @@ function getStockfishWorker(): Promise<void> {
           resolveStockfishReady = null;
         } else if (line.startsWith('info ')) {
           if (activeUciSearch) {
+            // Skip upperbound/lowerbound partial Aspiration Window spikes when we already have an exact score at same depth
+            const isBound = /\b(upperbound|lowerbound)\b/.test(line);
+            const depthMatch = line.match(/\bdepth (\d+)/);
+            const seldepthMatch = line.match(/\bseldepth (\d+)/);
+            const nodesMatch = line.match(/\bnodes (\d+)/);
+            const npsMatch = line.match(/\bnps (\d+)/);
             const multiPvMatch = line.match(/\bmultipv (\d+)/);
             const pvIdx = multiPvMatch ? Number(multiPvMatch[1]) : 1;
             const scoreMatch = line.match(/\bscore cp (-?\d+)/);
             const mateMatch = line.match(/\bscore mate (-?\d+)/);
-            const pvMoveMatch = line.match(/\bpv ([a-h][1-8][a-h][1-8][qrbn]?)/);
+            const pvFullMatch = line.match(/\bpv ([a-h][1-8][a-h][1-8][qrbn]?(?:\s+[a-h][1-8][a-h][1-8][qrbn]?)*)/);
 
-            if (pvIdx === 1) {
+            const lineDepth = depthMatch ? Number(depthMatch[1]) : undefined;
+            const lineSeldepth = seldepthMatch ? Number(seldepthMatch[1]) : undefined;
+            const lineNodes = nodesMatch ? Number(nodesMatch[1]) : undefined;
+            const lineNps = npsMatch ? Number(npsMatch[1]) : undefined;
+
+            if (lineDepth !== undefined && lineDepth >= activeUciSearch.depth) {
+              activeUciSearch.depth = lineDepth;
+            }
+            if (lineSeldepth !== undefined) activeUciSearch.seldepth = lineSeldepth;
+            if (lineNodes !== undefined) activeUciSearch.nodes = lineNodes;
+            if (lineNps !== undefined) activeUciSearch.nps = lineNps;
+
+            if (pvIdx === 1 && (!isBound || activeUciSearch.score === undefined)) {
               if (scoreMatch) {
                 activeUciSearch.score = Number(scoreMatch[1]);
                 activeUciSearch.mate = undefined;
@@ -631,17 +851,23 @@ function getStockfishWorker(): Promise<void> {
               }
             }
 
-            if (pvMoveMatch) {
-              const existing = activeUciSearch.pvMap.get(pvIdx) || { uci: pvMoveMatch[1] };
-              existing.uci = pvMoveMatch[1];
-              if (scoreMatch) {
-                existing.score = Number(scoreMatch[1]);
-                existing.mate = undefined;
+            if (pvFullMatch) {
+              const pvUci = pvFullMatch[1].trim().split(/\s+/).slice(0, 10);
+              const firstUci = pvUci[0];
+              const existing = activeUciSearch.pvMap.get(pvIdx);
+              if (!isBound || !existing || (lineDepth !== undefined && (existing.depth ?? 0) < lineDepth)) {
+                const updated: UciPvLine = {
+                  uci: firstUci,
+                  pvUci,
+                  depth: lineDepth ?? existing?.depth,
+                  seldepth: lineSeldepth ?? existing?.seldepth,
+                  nodes: lineNodes ?? existing?.nodes,
+                  nps: lineNps ?? existing?.nps,
+                  score: scoreMatch ? Number(scoreMatch[1]) : mateMatch ? undefined : existing?.score,
+                  mate: mateMatch ? Number(mateMatch[1]) : scoreMatch ? undefined : existing?.mate,
+                };
+                activeUciSearch.pvMap.set(pvIdx, updated);
               }
-              if (mateMatch) {
-                existing.mate = Number(mateMatch[1]);
-              }
-              activeUciSearch.pvMap.set(pvIdx, existing);
             }
           }
         } else if (line.startsWith('bestmove ')) {
@@ -652,7 +878,16 @@ function getStockfishWorker(): Promise<void> {
             const pvLines = Array.from(search.pvMap.entries())
               .sort((a, b) => a[0] - b[0])
               .map(([, v]) => v);
-            search.resolve({ bestMove, score: search.score, mate: search.mate, pvLines });
+            search.resolve({
+              bestMove,
+              score: search.score,
+              mate: search.mate,
+              depth: search.depth,
+              seldepth: search.seldepth,
+              nodes: search.nodes,
+              nps: search.nps,
+              pvLines,
+            });
           } else if (search) {
             search.reject(new Error('Stockfish returned no legal move.'));
           }
@@ -696,16 +931,17 @@ function searchWithStockfish(fen: string, level: number): Promise<UciSearchResul
     const safeLevel = Math.max(1, Math.min(18, Math.round(level)));
     const elo = Math.max(1320, Math.min(3190, getEloForLevel(safeLevel).elo));
     const skill = Math.round(((safeLevel - 1) / 17) * 20);
-    stockfishWorker.postMessage('setoption name Threads value 1');
-    stockfishWorker.postMessage('setoption name Hash value 32');
+    stockfishWorker.postMessage(`setoption name Threads value ${engineCapabilities.configuredThreads}`);
+    stockfishWorker.postMessage(`setoption name Hash value ${engineCapabilities.configuredHashMb}`);
     stockfishWorker.postMessage('setoption name MultiPV value 1');
+    stockfishWorker.postMessage(`setoption name Move Overhead value ${engineCapabilities.moveOverheadMs}`);
     stockfishWorker.postMessage(`setoption name Skill Level value ${skill}`);
     stockfishWorker.postMessage('setoption name UCI_LimitStrength value true');
     stockfishWorker.postMessage(`setoption name UCI_Elo value ${elo}`);
     await waitForStockfishReady();
 
     return new Promise<UciSearchResult>((resolve, reject) => {
-      activeUciSearch = { resolve, reject, pvMap: new Map() };
+      activeUciSearch = { resolve, reject, depth: 0, pvMap: new Map() };
       const moveTime = Math.min(600, 250 + safeLevel * 20);
       stockfishWorker?.postMessage(`position fen ${fen}`);
       stockfishWorker?.postMessage(`go movetime ${moveTime}`);
@@ -719,16 +955,22 @@ function searchWithStockfish(fen: string, level: number): Promise<UciSearchResul
 
 function searchAnalysisWithStockfish(
   fen: string,
-  multiPv: number = 2,
-  movetimeMs: number = 120,
-  timeoutMs: number = 2000
+  multiPv: number = 4,
+  targetDepth: number = 19,
+  movetimeMs: number = 1100,
+  timeoutMs: number = 6000
 ): Promise<UciSearchResult> {
+  if (externalUciRunner) {
+    return externalUciRunner({ fen, multiPv, depth: targetDepth, movetimeMs, timeoutMs });
+  }
+
   const search = async () => {
     await getStockfishWorker();
     if (!stockfishWorker) throw new Error('Stockfish worker is unavailable.');
 
-    stockfishWorker.postMessage('setoption name Threads value 1');
-    stockfishWorker.postMessage('setoption name Hash value 32');
+    stockfishWorker.postMessage(`setoption name Threads value ${engineCapabilities.configuredThreads}`);
+    stockfishWorker.postMessage(`setoption name Hash value ${engineCapabilities.configuredHashMb}`);
+    stockfishWorker.postMessage(`setoption name Move Overhead value ${engineCapabilities.moveOverheadMs}`);
     stockfishWorker.postMessage('setoption name UCI_LimitStrength value false');
     stockfishWorker.postMessage('setoption name Skill Level value 20');
     stockfishWorker.postMessage(`setoption name MultiPV value ${multiPv}`);
@@ -736,6 +978,7 @@ function searchAnalysisWithStockfish(
 
     return new Promise<UciSearchResult>((resolve, reject) => {
       let settled = false;
+      const effectiveTimeout = Math.max(timeoutMs, movetimeMs + 2500);
       const timer = setTimeout(() => {
         if (!settled) {
           settled = true;
@@ -745,9 +988,10 @@ function searchAnalysisWithStockfish(
           activeUciSearch = null;
           reject(new Error('Stockfish analysis timed out.'));
         }
-      }, timeoutMs);
+      }, effectiveTimeout);
 
       activeUciSearch = {
+        depth: 0,
         pvMap: new Map(),
         resolve: (res) => {
           if (!settled) {
@@ -766,7 +1010,7 @@ function searchAnalysisWithStockfish(
       };
 
       stockfishWorker?.postMessage(`position fen ${fen}`);
-      stockfishWorker?.postMessage(`go depth 11 movetime ${movetimeMs}`);
+      stockfishWorker?.postMessage(`go depth ${targetDepth} movetime ${movetimeMs}`);
     });
   };
 
@@ -788,6 +1032,24 @@ function uciToSan(fen: string, uci: string): string | null {
   }
 }
 
+function uciPvToSanList(fen: string, pvUci: string[]): string[] {
+  const sans: string[] = [];
+  try {
+    const chess = new Chess(fen);
+    for (const uci of pvUci) {
+      const from = uci.slice(0, 2) as Square;
+      const to = uci.slice(2, 4) as Square;
+      const promotion = uci[4] as PieceSymbol | undefined;
+      const move = chess.move({ from, to, promotion });
+      if (!move) break;
+      sans.push(move.san);
+    }
+  } catch {
+    // stop on invalid move
+  }
+  return sans;
+}
+
 function evaluateTopMovesAlphaBeta(chess: Chess, depth: number = 2): PositionEvalResult {
   const fen = chess.fen();
   const turn = chess.turn();
@@ -803,9 +1065,11 @@ function evaluateTopMovesAlphaBeta(chess: Chess, depth: number = 2): PositionEva
         legalMoveCount: 0,
         bestMove: null,
         secondBestMove: null,
+        candidates: [],
         evalCp: scoreCp,
         mate: 0,
         evalLabel: isWhite ? '-M0' : '+M0',
+        depth: 0,
         source: 'terminal',
       };
     }
@@ -815,8 +1079,10 @@ function evaluateTopMovesAlphaBeta(chess: Chess, depth: number = 2): PositionEva
       legalMoveCount: moves.length,
       bestMove: null,
       secondBestMove: null,
+      candidates: [],
       evalCp: 0,
       evalLabel: '+0.00',
+      depth: 0,
       source: 'terminal',
     };
   }
@@ -849,6 +1115,8 @@ function evaluateTopMovesAlphaBeta(chess: Chess, depth: number = 2): PositionEva
       san: m.san,
       scoreCp,
       mate,
+      pvSan: [m.san],
+      depth,
     };
     scored.push(candidate);
     moveScores[m.san] = { scoreCp, mate };
@@ -868,25 +1136,46 @@ function evaluateTopMovesAlphaBeta(chess: Chess, depth: number = 2): PositionEva
     legalMoveCount: moves.length,
     bestMove: best,
     secondBestMove: second,
+    candidates: scored.slice(0, 5),
     evalCp,
     mate,
     evalLabel: formatEvalScore(evalCp, mate),
+    depth,
     source: 'alphabeta',
     moveScores,
   };
 }
 
 /**
- * Engine-backed position evaluator returning #1 and #2 best moves + White-perspective centipawn/mate evaluation.
- * Uses Stockfish 19 WASM (MultiPV=2) in the browser with caching and timeout, falling back gracefully to alphaBeta.
+ * Engine-backed position evaluator returning top MultiPV candidate moves + White-perspective
+ * centipawn/mate evaluation, full PV lines, and true achieved search depth.
+ * Uses Stockfish 19 NNUE WASM (MultiPV 3–5) with depth-aware caching, falling back gracefully
+ * to alphaBeta only when Web Workers are unavailable.
  */
 export async function evaluatePositionTopMoves(
   fen: string,
-  options: { movetimeMs?: number; depth?: number; useWorker?: boolean } = {}
+  options: {
+    movetimeMs?: number;
+    depth?: number;
+    multiPv?: number;
+    useWorker?: boolean;
+    forceRefresh?: boolean;
+  } = {}
 ): Promise<PositionEvalResult> {
+  const requestedDepth = options.depth ?? 18;
+  const requestedMultiPv = Math.max(1, Math.min(5, options.multiPv ?? 4));
+  const requestedMovetime = options.movetimeMs ?? 800;
+
   const cacheKey = getEvalCacheKey(fen);
   const cached = positionEvalCache.get(cacheKey);
-  if (cached) {
+  if (
+    cached &&
+    !options.forceRefresh &&
+    (cached.source === 'terminal' ||
+      (cached.depth >= requestedDepth - 1 &&
+        (cached.candidates.length >= Math.min(requestedMultiPv, cached.legalMoveCount) ||
+          cached.source !== 'stockfish')))
+  ) {
     return cached;
   }
 
@@ -905,16 +1194,18 @@ export async function evaluatePositionTopMoves(
   }
 
   let result: PositionEvalResult | null = null;
-  const shouldUseWorker = options.useWorker !== false && typeof Worker !== 'undefined';
+  const shouldUseWorker =
+    options.useWorker !== false && (Boolean(externalUciRunner) || typeof Worker !== 'undefined');
 
   if (shouldUseWorker) {
     try {
-      const multiPv = legalMoves.length > 1 ? 2 : 1;
+      const multiPv = Math.max(1, Math.min(requestedMultiPv, legalMoves.length));
       const uciRes = await searchAnalysisWithStockfish(
         fen,
         multiPv,
-        options.movetimeMs ?? 110,
-        1800
+        requestedDepth,
+        requestedMovetime,
+        Math.max(4500, requestedMovetime + 3000)
       );
       const sign = turn === 'w' ? 1 : -1;
 
@@ -928,11 +1219,15 @@ export async function evaluatePositionTopMoves(
         } else {
           scoreCpWhite = (pvLine.score ?? 0) * sign;
         }
+        const pvSan =
+          pvLine.pvUci && pvLine.pvUci.length > 0 ? uciPvToSanList(fen, pvLine.pvUci) : [san];
         return {
           uci: pvLine.uci,
           san,
           scoreCp: scoreCpWhite,
           mate: mateWhite,
+          pvSan: pvSan.length > 0 ? pvSan : [san],
+          depth: pvLine.depth ?? uciRes.depth,
         };
       };
 
@@ -943,8 +1238,10 @@ export async function evaluatePositionTopMoves(
       if (candidates.length === 0 && uciRes.bestMove) {
         const fallbackCandidate = toCandidate({
           uci: uciRes.bestMove,
+          pvUci: [uciRes.bestMove],
           score: uciRes.score,
           mate: uciRes.mate,
+          depth: uciRes.depth,
         });
         if (fallbackCandidate) candidates.push(fallbackCandidate);
       }
@@ -958,9 +1255,14 @@ export async function evaluatePositionTopMoves(
           legalMoveCount: legalMoves.length,
           bestMove: best,
           secondBestMove: second,
+          candidates,
           evalCp: best.scoreCp,
           mate: best.mate,
           evalLabel: formatEvalScore(best.scoreCp, best.mate),
+          depth: uciRes.depth || best.depth || 1,
+          seldepth: uciRes.seldepth,
+          nodes: uciRes.nodes,
+          nps: uciRes.nps,
           source: 'stockfish',
         };
       }
@@ -970,68 +1272,112 @@ export async function evaluatePositionTopMoves(
   }
 
   if (!result) {
-    result = evaluateTopMovesAlphaBeta(chess, options.depth ?? 2);
+    result = evaluateTopMovesAlphaBeta(chess, Math.min(3, options.depth ?? 2));
   }
 
-  if (positionEvalCache.size >= MAX_EVAL_CACHE_SIZE) {
-    const firstKey = positionEvalCache.keys().next().value;
-    if (firstKey) positionEvalCache.delete(firstKey);
+  if (!cached || result.depth >= cached.depth || result.candidates.length > cached.candidates.length) {
+    if (positionEvalCache.size >= MAX_EVAL_CACHE_SIZE) {
+      const firstKey = positionEvalCache.keys().next().value;
+      if (firstKey) positionEvalCache.delete(firstKey);
+    }
+    positionEvalCache.set(cacheKey, result);
   }
-  positionEvalCache.set(cacheKey, result);
   return result;
 }
 
 /**
- * Stockfish Level 18 Position Analyzer: Thorough Position Assessment with Move-by-Move Explanations
+ * Stockfish 19 NNUE Position Analyzer: Thorough Position Assessment with real MultiPV search,
+ * real Principal Variation, and honest achieved search depth (never fabricated).
  */
-export async function analyzePositionStockfish18(fen: string): Promise<EngineAnalysisResult> {
+export async function analyzePositionStockfish18(
+  fen: string,
+  options: { depth?: number; movetimeMs?: number; multiPv?: number } = {}
+): Promise<EngineAnalysisResult> {
   const chess = new Chess(fen);
   const isWhite = chess.turn() === 'w';
 
-  // Perform search at search depth (Level 18 search depth)
-  const searchDepth = 3;
-  const searchResult = alphaBeta(chess, searchDepth, -Infinity, Infinity, isWhite);
-
-  const bestMove = searchResult.bestMove;
+  let bestMove: any = null;
   let bestMoveSan = 'None';
   let bestMoveFrom: Square = 'e2';
   let bestMoveTo: Square = 'e4';
   const pvMoves: any[] = [];
   const pv: string[] = [];
+  let centipawns = 0;
+  let mateWhite: number | undefined;
+  let actualDepth = 3;
 
-  if (bestMove) {
-    bestMoveSan = bestMove.san;
-    bestMoveFrom = bestMove.from;
-    bestMoveTo = bestMove.to;
+  // Use real Stockfish 19 NNUE WASM whenever available
+  const topEval = await evaluatePositionTopMoves(fen, {
+    depth: options.depth ?? 20,
+    movetimeMs: options.movetimeMs ?? 1200,
+    multiPv: options.multiPv ?? 3,
+  });
 
-    // Generate Principal Variation line (PV)
+  if (topEval.source === 'stockfish' && topEval.bestMove) {
+    centipawns = topEval.evalCp;
+    mateWhite = topEval.mate;
+    actualDepth = topEval.depth;
+
     const simChess = new Chess(fen);
-    pv.push(bestMove.san);
-    pvMoves.push(bestMove);
-    simChess.move(bestMove);
+    const pvSanList = topEval.bestMove.pvSan && topEval.bestMove.pvSan.length > 0
+      ? topEval.bestMove.pvSan
+      : [topEval.bestMove.san];
 
-    // Calculate thorough continuation for move-by-move explanations (up to 4-6 plies)
-    for (let d = 0; d < 4; d++) {
-      if (simChess.isGameOver()) break;
-      const reply = alphaBeta(simChess, 2, -Infinity, Infinity, simChess.turn() === 'w');
-      if (reply.bestMove) {
-        pv.push(reply.bestMove.san);
-        pvMoves.push(reply.bestMove);
-        simChess.move(reply.bestMove);
-      } else {
+    for (const san of pvSanList.slice(0, 6)) {
+      try {
+        const applied = simChess.move(san);
+        if (!applied) break;
+        if (!bestMove) {
+          bestMove = applied;
+          bestMoveSan = applied.san;
+          bestMoveFrom = applied.from as Square;
+          bestMoveTo = applied.to as Square;
+        }
+        pv.push(applied.san);
+        pvMoves.push(applied);
+      } catch {
         break;
+      }
+    }
+  } else {
+    // Non-Worker fallback: honest depth-3 alphaBeta (never claims depth 18)
+    actualDepth = 3;
+    const searchResult = alphaBeta(chess, actualDepth, -Infinity, Infinity, isWhite);
+    centipawns = searchResult.score;
+    bestMove = searchResult.bestMove;
+
+    if (bestMove) {
+      bestMoveSan = bestMove.san;
+      bestMoveFrom = bestMove.from;
+      bestMoveTo = bestMove.to;
+
+      const simChess = new Chess(fen);
+      pv.push(bestMove.san);
+      pvMoves.push(bestMove);
+      simChess.move(bestMove);
+
+      for (let d = 0; d < 4; d++) {
+        if (simChess.isGameOver()) break;
+        const reply = alphaBeta(simChess, 2, -Infinity, Infinity, simChess.turn() === 'w');
+        if (reply.bestMove) {
+          pv.push(reply.bestMove.san);
+          pvMoves.push(reply.bestMove);
+          simChess.move(reply.bestMove);
+        } else {
+          break;
+        }
       }
     }
   }
 
   // Calculate formatted eval
-  const centipawns = searchResult.score;
   const pawns = centipawns / 100;
   let evalScore = '';
   let status: EngineAnalysisResult['status'] = 'equal';
 
-  if (Math.abs(centipawns) >= 9000) {
-    evalScore = centipawns > 0 ? '+M1' : '-M1';
+  if (mateWhite !== undefined || Math.abs(centipawns) >= 9000) {
+    const m = mateWhite !== undefined ? mateWhite : centipawns > 0 ? 1 : -1;
+    evalScore = m >= 0 ? `+M${Math.abs(m)}` : `-M${Math.abs(m)}`;
     status = 'checkmate';
   } else {
     evalScore = pawns >= 0 ? `+${pawns.toFixed(2)}` : `${pawns.toFixed(2)}`;
@@ -1072,7 +1418,7 @@ export async function analyzePositionStockfish18(fen: string): Promise<EngineAna
     bestMoveFrom,
     bestMoveTo,
     pv,
-    depth: 18,
+    depth: actualDepth,
     threats: threats.length > 0 ? threats : ['Solid strategic maneuvering with piece coordination.'],
     status,
     thoroughAssessment,
