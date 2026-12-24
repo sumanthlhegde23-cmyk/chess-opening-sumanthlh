@@ -41,6 +41,7 @@ import {
   Users,
   Home,
   Camera,
+  Video,
   Loader2,
   AlertCircle,
 } from 'lucide-react';
@@ -73,6 +74,11 @@ import {
   ScreenshotAnalysisResponse,
   validateChessFen,
 } from '../utils/screenshotAnalyzer';
+import {
+  analyzeChessVideoToPgn,
+  VideoAnalysisProgress,
+  VideoToPgnResponse,
+} from '../utils/videoAnalyzer';
 import {
   DraggablePieceInfo,
   isLegalPromotionMove,
@@ -254,7 +260,15 @@ export const PracticeModeModal: React.FC<PracticeModeModalProps> = ({
 
   // Analysis Mode states: locks editing tools and makes board strictly playable for moves & engine suggestions
   const [isAnalysisMode, setIsAnalysisMode] = useState<boolean>(false);
-  const [editorSubMode, setEditorSubMode] = useState<'editor' | 'analysis' | 'pgn'>('editor');
+  const [editorSubMode, setEditorSubMode] = useState<'editor' | 'analysis' | 'pgn' | 'video'>('editor');
+  const [videoImportedPgn, setVideoImportedPgn] = useState<string | null>(null);
+  const [videoAutoAnalyzeKey, setVideoAutoAnalyzeKey] = useState<number>(0);
+  const videoInputRef = useRef<HTMLInputElement | null>(null);
+  const [isAnalyzingVideo, setIsAnalyzingVideo] = useState<boolean>(false);
+  const [videoProgress, setVideoProgress] = useState<VideoAnalysisProgress | null>(null);
+  const [videoError, setVideoError] = useState<string | null>(null);
+  const [videoResult, setVideoResult] = useState<VideoToPgnResponse | null>(null);
+  const [videoFileName, setVideoFileName] = useState<string | null>(null);
   const analysisRequestIdRef = useRef<number>(0);
   const [pgnBoardHighlight, setPgnBoardHighlight] = useState<{
     lastMove: { from: string; to: string } | null;
@@ -1544,6 +1558,43 @@ export const PracticeModeModal: React.FC<PracticeModeModalProps> = ({
       suggestedArrow: payload.suggestedArrow,
     });
   }, []);
+
+  const handleVideoFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+
+    setVideoFileName(file.name);
+    setIsAnalyzingVideo(true);
+    setVideoError(null);
+    setVideoResult(null);
+    setVideoProgress({
+      stage: 'loading',
+      percent: 5,
+      message: 'Preparing chess video for PGN extraction...',
+    });
+
+    try {
+      const result = await analyzeChessVideoToPgn(file, (prog) => {
+        setVideoProgress(prog);
+      });
+      setVideoResult(result);
+      setVideoImportedPgn(result.pgn);
+      setVideoAutoAnalyzeKey((prev) => prev + 1);
+      setEditorSubMode('pgn');
+      setIsAnalysisMode(false);
+      setIsAnalyzing(false);
+      setAnalysisError(null);
+    } catch (err) {
+      setVideoError(
+        err instanceof Error
+          ? err.message
+          : 'Could not convert this video into PGN. Please try a clearer MP4 or WebM recording.'
+      );
+    } finally {
+      setIsAnalyzingVideo(false);
+    }
+  };
 
   const handleScreenshotFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -3438,10 +3489,10 @@ export const PracticeModeModal: React.FC<PracticeModeModalProps> = ({
             {/* OPTION 1: UNIFIED BOARD EDITOR | ANALYSIS | IMPORT PGN */}
             {activeTab === 'editor' && (
               <div id="content-board-editor" className="space-y-4 animate-fadeIn">
-                {/* Seamless Mode Switcher: BOARD EDITOR | ANALYSIS | IMPORT PGN */}
+                {/* Seamless Mode Switcher: BOARD EDITOR | ANALYSIS | IMPORT PGN | VIDEO INPUT AND ANALYSE */}
                 <div
                   id="analysis-board-mode-switcher"
-                  className="grid grid-cols-3 gap-1.5 rounded-xl border border-zinc-800 bg-[#10121a] p-1.5"
+                  className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 rounded-xl border border-zinc-800 bg-[#10121a] p-1.5"
                 >
                   <button
                     id="btn-mode-board-editor"
@@ -3485,12 +3536,148 @@ export const PracticeModeModal: React.FC<PracticeModeModalProps> = ({
                   >
                     Import PGN / Analyze Game
                   </button>
+                  <button
+                    id="btn-mode-video-input"
+                    type="button"
+                    onClick={() => {
+                      analysisRequestIdRef.current += 1;
+                      setEditorSubMode('video');
+                      setIsAnalysisMode(false);
+                      setIsAnalyzing(false);
+                      setAnalysisError(null);
+                    }}
+                    className={`rounded-lg px-3 py-2 text-xs font-black uppercase tracking-wider transition-all cursor-pointer inline-flex items-center justify-center gap-1.5 ${
+                      editorSubMode === 'video'
+                        ? 'bg-gradient-to-r from-fuchsia-500 to-rose-500 text-white shadow-md'
+                        : 'text-zinc-400 hover:bg-zinc-800/80 hover:text-fuchsia-200'
+                    }`}
+                  >
+                    <Video className="w-3.5 h-3.5 shrink-0" />
+                    <span>Video Input and Analyse</span>
+                  </button>
                 </div>
 
-                {/* PGN IMPORT & FULL GAME ANALYSIS SUB-MODE */}
-                {editorSubMode === 'pgn' ? (
+                {/* VIDEO INPUT & AUTO-PGN ANALYSIS SUB-MODE */}
+                {editorSubMode === 'video' ? (
+                  <div
+                    id="video-input-analysis-panel"
+                    className="rounded-2xl border border-fuchsia-500/30 bg-[#111420] p-5 space-y-4 shadow-xl"
+                  >
+                    <input
+                      ref={videoInputRef}
+                      type="file"
+                      accept="video/mp4,video/webm,video/quicktime,.mp4,.webm,.mov,.m4v"
+                      onChange={handleVideoFileChange}
+                      className="hidden"
+                    />
+
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div className="flex items-center gap-3">
+                        <div className="w-10 h-10 rounded-xl bg-fuchsia-500/20 border border-fuchsia-400/40 flex items-center justify-center text-fuchsia-300">
+                          <Video className="w-5 h-5" />
+                        </div>
+                        <div>
+                          <h3 className="text-sm font-black uppercase tracking-wider text-white">
+                            Video Input and Analyse
+                          </h3>
+                          <p className="text-xs text-zinc-400">
+                            Upload a chess game video — AI extracts board frames, converts the game to PGN, and launches Stockfish 19 NNUE analysis automatically.
+                          </p>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        disabled={isAnalyzingVideo}
+                        onClick={() => videoInputRef.current?.click()}
+                        className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-fuchsia-500 to-rose-500 px-4 py-2.5 text-xs font-black uppercase tracking-wider text-white shadow-lg shadow-fuchsia-950/40 hover:from-fuchsia-400 hover:to-rose-400 disabled:opacity-50 transition-all cursor-pointer"
+                      >
+                        {isAnalyzingVideo ? (
+                          <Loader2 className="w-4 h-4 animate-spin" />
+                        ) : (
+                          <Video className="w-4 h-4" />
+                        )}
+                        <span>{isAnalyzingVideo ? 'Processing Video...' : 'Select Chess Video'}</span>
+                      </button>
+                    </div>
+
+                    {/* Drop / Upload Target Area */}
+                    <button
+                      type="button"
+                      disabled={isAnalyzingVideo}
+                      onClick={() => videoInputRef.current?.click()}
+                      className="w-full rounded-xl border-2 border-dashed border-fuchsia-500/35 bg-fuchsia-950/10 hover:bg-fuchsia-950/20 hover:border-fuchsia-400/60 p-6 text-center transition-all cursor-pointer disabled:opacity-60"
+                    >
+                      <div className="flex flex-col items-center gap-2">
+                        <Video className="w-8 h-8 text-fuchsia-300" />
+                        <div className="text-sm font-bold text-zinc-100">
+                          {videoFileName ? `Selected: ${videoFileName}` : 'Click to upload a chess game video (MP4, WebM, MOV)'}
+                        </div>
+                        <div className="text-xs text-zinc-400 max-w-lg">
+                          Works best with clear top-down screen recordings from Chess.com, Lichess, or over-the-board videos. Moves are verified legally with chess.js before analysis.
+                        </div>
+                      </div>
+                    </button>
+
+                    {/* Progress Indicator */}
+                    {isAnalyzingVideo && videoProgress && (
+                      <div className="rounded-xl border border-fuchsia-500/30 bg-black/40 p-4 space-y-2">
+                        <div className="flex items-center justify-between text-xs font-bold">
+                          <span className="text-fuchsia-200 flex items-center gap-2">
+                            <Loader2 className="w-3.5 h-3.5 animate-spin text-fuchsia-400" />
+                            {videoProgress.message}
+                          </span>
+                          <span className="font-mono text-fuchsia-300">{videoProgress.percent}%</span>
+                        </div>
+                        <div className="h-2 w-full rounded-full bg-zinc-800 overflow-hidden">
+                          <div
+                            className="h-full rounded-full bg-gradient-to-r from-fuchsia-500 via-rose-500 to-amber-400 transition-all duration-300"
+                            style={{ width: `${videoProgress.percent}%` }}
+                          />
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Error Feedback */}
+                    {videoError && (
+                      <div className="rounded-xl border border-rose-500/40 bg-rose-950/30 p-3.5 text-xs text-rose-200 flex items-start gap-2.5">
+                        <AlertCircle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
+                        <div className="space-y-1">
+                          <div className="font-bold text-rose-100">Video Conversion Notice</div>
+                          <div>{videoError}</div>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Previous Converted Result Quick Re-Open */}
+                    {videoResult && !isAnalyzingVideo && (
+                      <div className="rounded-xl border border-emerald-500/35 bg-emerald-950/20 p-4 space-y-2.5">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="text-xs font-bold text-emerald-300">
+                            Converted {videoResult.movesCount} legal moves from {videoResult.framesAnalyzed} frames ({videoResult.confidence} confidence)
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setVideoImportedPgn(videoResult.pgn);
+                              setVideoAutoAnalyzeKey((prev) => prev + 1);
+                              setEditorSubMode('pgn');
+                            }}
+                            className="rounded-lg bg-emerald-500 px-3 py-1.5 text-xs font-black text-zinc-950 hover:bg-emerald-400 transition-colors cursor-pointer"
+                          >
+                            Open Full PGN Analysis
+                          </button>
+                        </div>
+                        <pre className="max-h-28 overflow-y-auto rounded-lg bg-black/50 p-2.5 text-[11px] font-mono text-zinc-300 whitespace-pre-wrap">
+                          {videoResult.pgn}
+                        </pre>
+                      </div>
+                    )}
+                  </div>
+                ) : editorSubMode === 'pgn' ? (
                   <PgnAnalysisPanel
                     boardTheme={boardTheme}
+                    initialPgn={videoImportedPgn}
+                    autoAnalyzeKey={videoAutoAnalyzeKey}
                     onGoBackHome={() => {
                       handleReturnToPracticeHome();
                       onClose();

@@ -424,6 +424,11 @@
   background-color: color-mix(in srgb, rgb(var(--lm-emerald-rgb)) 8%, transparent) !important;
 }
 
+[data-color-mode="light"] [class~="bg-fuchsia-950/10"],
+[data-color-mode="light"] [class~="hover:bg-fuchsia-950/20"]:hover {
+  background-color: color-mix(in srgb, rgb(var(--lm-fuchsia-rgb)) 8%, transparent) !important;
+}
+
 [data-color-mode="light"] [class~="bg-lime-950/20"] {
   background-color: color-mix(in srgb, rgb(var(--lm-lime-rgb)) 8%, transparent) !important;
 }
@@ -601,6 +606,10 @@
   background-color: rgb(var(--lm-ink-rgb) / 0.08) !important;
 }
 
+[data-color-mode="light"] [class~="bg-black/50"] {
+  background-color: rgb(var(--lm-ink-rgb) / 0.1) !important;
+}
+
 [data-color-mode="light"] [class~="bg-black/60"] {
   background-color: rgb(var(--lm-ink-rgb) / 0.12) !important;
 }
@@ -614,6 +623,7 @@
 [data-color-mode="light"] [class~="bg-[#11131c]"],
 [data-color-mode="light"] [class~="bg-[#11141b]"],
 [data-color-mode="light"] [class~="bg-[#11141c]"],
+[data-color-mode="light"] [class~="bg-[#111420]"],
 [data-color-mode="light"] [class~="bg-[#111512]"],
 [data-color-mode="light"] [class~="bg-[#111713]"],
 [data-color-mode="light"] [class~="bg-[#12131a]"],
@@ -884,6 +894,22 @@
 [data-color-mode="light"] [class~="focus:border-emerald-400"]:focus,
 [data-color-mode="light"] [class~="hover:border-emerald-400"]:hover {
   border-color: rgb(var(--lm-emerald-rgb) / 1) !important;
+}
+
+[data-color-mode="light"] [class~="border-fuchsia-500/30"] {
+  border-color: rgb(var(--lm-fuchsia-rgb) / 0.39) !important;
+}
+
+[data-color-mode="light"] [class~="border-fuchsia-500/35"] {
+  border-color: rgb(var(--lm-fuchsia-rgb) / 0.45) !important;
+}
+
+[data-color-mode="light"] [class~="border-fuchsia-400/40"] {
+  border-color: rgb(var(--lm-fuchsia-rgb) / 0.52) !important;
+}
+
+[data-color-mode="light"] [class~="hover:border-fuchsia-400/60"]:hover {
+  border-color: rgb(var(--lm-fuchsia-rgb) / 0.78) !important;
 }
 
 [data-color-mode="light"] [class~="border-green-400"] {
@@ -1166,6 +1192,13 @@
   color: var(--lm-emerald) !important;
 }
 
+[data-color-mode="light"] [class~="hover:text-fuchsia-200"]:hover,
+[data-color-mode="light"] [class~="text-fuchsia-200"],
+[data-color-mode="light"] [class~="text-fuchsia-300"],
+[data-color-mode="light"] [class~="text-fuchsia-400"] {
+  color: var(--lm-fuchsia) !important;
+}
+
 [data-color-mode="light"] [class~="text-indigo-200"],
 [data-color-mode="light"] [class~="text-indigo-300"] {
   color: var(--lm-indigo) !important;
@@ -1200,6 +1233,7 @@
 [data-color-mode="light"] .group:hover [class~="group-hover:text-rose-300"],
 [data-color-mode="light"] [class~="hover:text-rose-300"]:hover,
 [data-color-mode="light"] [class~="hover:text-rose-400"]:hover,
+[data-color-mode="light"] [class~="text-rose-100"],
 [data-color-mode="light"] [class~="text-rose-100/80"],
 [data-color-mode="light"] [class~="text-rose-100/90"],
 [data-color-mode="light"] [class~="text-rose-200"],
@@ -1284,6 +1318,7 @@
 [data-color-mode="light"] [class~="text-white"][class~="from-cyan-500"],
 [data-color-mode="light"] [class~="text-white"][class~="from-emerald-500"],
 [data-color-mode="light"] [class~="text-white"][class~="from-emerald-600"],
+[data-color-mode="light"] [class~="text-white"][class~="from-fuchsia-500"],
 [data-color-mode="light"] [class~="text-white"][class~="from-purple-500"],
 [data-color-mode="light"] [class~="text-white"][class~="from-rose-500"],
 [data-color-mode="light"] [class~="text-white"][class~="from-sky-600"] {

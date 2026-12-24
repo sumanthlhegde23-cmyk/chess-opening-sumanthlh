@@ -18,7 +18,7 @@ const __dirname = path.dirname(__filename);
 const app = express();
 const PORT = 3000;
 
-app.use(express.json({ limit: '15mb' }));
+app.use(express.json({ limit: '25mb' }));
 
 let aiClient: GoogleGenAI | null = null;
 function getAI(): GoogleGenAI | null {
@@ -1050,6 +1050,196 @@ app.post('/api/analyze-screenshot', async (req, res) => {
     console.error('Screenshot vision analysis error:', error);
     res.status(502).json({
       error: 'Could not process the chessboard screenshot right now. Please try again with a clearer PNG/JPG image.',
+    });
+  }
+});
+
+const VIDEO_TO_PGN_PROMPT = `You are a Grandmaster-grade Chess Vision specialist.
+You are given an ordered chronological sequence of frames extracted from a chess game video (from start to end).
+Analyze the board changes across the frames and reconstruct the exact sequence of legal chess moves played in Standard Algebraic Notation (SAN), starting from the standard initial chess position (unless clearly starting from a different position, in which case provide "startFen").
+
+Return ONLY valid JSON (no markdown fences, no prose outside JSON) in this exact format:
+{
+  "moves": ["e4", "e5", "Nf3", "Nc6"],
+  "startFen": null,
+  "orientation": "white" | "black",
+  "confidence": "high" | "medium" | "low",
+  "notes": "Brief note about the detected game or any unclear frame"
+}
+
+Rules:
+- Every move in "moves" MUST be legal Standard Algebraic Notation (SAN) in chronological order.
+- Do not invent moves that did not happen in the frames.
+- If no chessboard or moves are visible, return { "moves": [], "confidence": "low", "notes": "No readable chessboard detected in video frames." }.`;
+
+app.post('/api/analyze-chess-video', async (req, res) => {
+  try {
+    const { frames, mimeType, durationSec } = req.body || {};
+    if (!Array.isArray(frames) || frames.length === 0) {
+      res.status(400).json({ error: 'Please upload a chess video with readable frames.' });
+      return;
+    }
+
+    const cleanFrames = frames
+      .filter((f): f is string => typeof f === 'string' && f.trim().length > 0)
+      .slice(0, 24)
+      .map((f) => f.replace(/^data:image\/[a-z+]+;base64,/i, '').trim());
+
+    if (cleanFrames.length === 0) {
+      res.status(400).json({ error: 'No valid video frames were received for analysis.' });
+      return;
+    }
+
+    const ai = getAI();
+    if (!ai) {
+      res.status(503).json({
+        error: 'AI Video Vision service is not configured on this server (missing GEMINI_API_KEY). You can still paste or upload a .pgn file directly.',
+      });
+      return;
+    }
+
+    const normalizedMime =
+      typeof mimeType === 'string' && mimeType.toLowerCase().includes('png')
+        ? 'image/png'
+        : 'image/jpeg';
+
+    const parts: any[] = [
+      {
+        text: `${VIDEO_TO_PGN_PROMPT}\nTotal frames provided: ${cleanFrames.length}${
+          typeof durationSec === 'number' ? ` (video duration: ${durationSec}s)` : ''
+        }.`,
+      },
+      ...cleanFrames.map((data) => ({
+        inlineData: {
+          mimeType: normalizedMime,
+          data,
+        },
+      })),
+    ];
+
+    const response = await ai.models.generateContent({
+      model: 'gemini-3.8-flash',
+      contents: [{ role: 'user', parts }],
+      config: { temperature: 0.1 },
+    });
+
+    const rawText = (response.text || '')
+      .trim()
+      .replace(/^```(?:json)?\s*/i, '')
+      .replace(/\s*```$/, '');
+
+    let parsed: any;
+    try {
+      parsed = JSON.parse(rawText);
+    } catch {
+      const jsonMatch = rawText.match(/\{[\s\S]*\}/);
+      if (!jsonMatch) {
+        res.status(422).json({
+          error: 'AI could not reconstruct chess moves from this video. Please upload a clearer top-down board recording.',
+        });
+        return;
+      }
+      parsed = JSON.parse(jsonMatch[0]);
+    }
+
+    const rawMoves: string[] = Array.isArray(parsed?.moves)
+      ? parsed.moves.filter((m: unknown): m is string => typeof m === 'string' && m.trim().length > 0)
+      : [];
+
+    if (rawMoves.length === 0) {
+      res.status(422).json({
+        error:
+          typeof parsed?.notes === 'string' && parsed.notes.trim()
+            ? parsed.notes.trim()
+            : 'No legal chess moves could be recognized from this video. Please upload a clearer recording.',
+      });
+      return;
+    }
+
+    // Validate reconstructed moves legally with chess.js and build clean PGN
+    const startFen =
+      typeof parsed?.startFen === 'string' && parsed.startFen.trim().split(/\s+/).length >= 4
+        ? parsed.startFen.trim()
+        : undefined;
+
+    let chess: Chess;
+    try {
+      chess = startFen ? new Chess(startFen) : new Chess();
+    } catch {
+      chess = new Chess();
+    }
+
+    const validSans: string[] = [];
+    let skippedCount = 0;
+    for (const token of rawMoves) {
+      const cleaned = token
+        .trim()
+        .replace(/^\d+\.+\s*/, '')
+        .replace(/[!?]+$/g, '');
+      if (!cleaned) continue;
+      try {
+        const applied = chess.move(cleaned);
+        if (applied) {
+          validSans.push(applied.san);
+        } else {
+          skippedCount++;
+          break;
+        }
+      } catch {
+        skippedCount++;
+        break;
+      }
+    }
+
+    if (validSans.length === 0) {
+      res.status(422).json({
+        error: 'The detected moves could not be verified as a legal chess game. Please try a clearer video recording.',
+      });
+      return;
+    }
+
+    const pgnHeader = [
+      '[Event "Video Input Analysis"]',
+      '[Site "Prof.Chess AI Video-to-PGN"]',
+      `[Date "${new Date().toISOString().slice(0, 10).replace(/-/g, '.')}"]`,
+      '[White "White"]',
+      '[Black "Black"]',
+      '[Result "*"]',
+      ...(startFen ? [`[SetUp "1"]`, `[FEN "${startFen}"]`] : []),
+    ].join('\n');
+
+    const moveTextParts: string[] = [];
+    for (let i = 0; i < validSans.length; i += 2) {
+      const moveNum = Math.floor(i / 2) + 1;
+      const w = validSans[i];
+      const b = validSans[i + 1];
+      moveTextParts.push(b ? `${moveNum}. ${w} ${b}` : `${moveNum}. ${w}`);
+    }
+    const pgn = `${pgnHeader}\n\n${moveTextParts.join(' ')} *`;
+
+    const noteParts: string[] = [];
+    if (typeof parsed?.notes === 'string' && parsed.notes.trim()) {
+      noteParts.push(parsed.notes.trim());
+    }
+    if (skippedCount > 0) {
+      noteParts.push(`Stopped cleanly after ${validSans.length} verified legal moves.`);
+    }
+
+    res.json({
+      pgn,
+      moves: validSans,
+      movesCount: validSans.length,
+      orientation: parsed?.orientation === 'black' ? 'black' : 'white',
+      confidence:
+        parsed?.confidence === 'high' || parsed?.confidence === 'low'
+          ? parsed.confidence
+          : 'medium',
+      notes: noteParts.length > 0 ? noteParts.join(' ') : undefined,
+    });
+  } catch (error) {
+    console.error('Chess video analysis error:', error);
+    res.status(502).json({
+      error: 'Could not convert the chess video to PGN right now. Please try a shorter or clearer MP4/WebM video.',
     });
   }
 });

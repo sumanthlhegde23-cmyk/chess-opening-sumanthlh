@@ -61,6 +61,8 @@ interface PgnAnalysisPanelProps {
   boardTheme?: string;
   onGoBackHome?: () => void;
   onSyncBoard?: (payload: PgnBoardSyncPayload) => void;
+  initialPgn?: string | null;
+  autoAnalyzeKey?: number;
 }
 
 type PgnTutorStage = 'upload' | 'overview' | 'board' | 'summary';
@@ -232,6 +234,8 @@ export const PgnAnalysisPanel: React.FC<PgnAnalysisPanelProps> = ({
   boardTheme = 'emerald',
   onGoBackHome,
   onSyncBoard,
+  initialPgn,
+  autoAnalyzeKey,
 }) => {
   const [stage, setStage] = useState<PgnTutorStage>('upload');
   const [pgnText, setPgnText] = useState<string>('');
@@ -258,6 +262,7 @@ export const PgnAnalysisPanel: React.FC<PgnAnalysisPanelProps> = ({
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const touchStartRef = useRef<{ x: number; y: number } | null>(null);
+  const lastAutoAnalyzeKeyRef = useRef<number>(0);
 
   useEffect(() => {
     return () => {
@@ -414,6 +419,19 @@ export const PgnAnalysisPanel: React.FC<PgnAnalysisPanelProps> = ({
       }
     }
   }, [pgnText, analysisMode]);
+
+  useEffect(() => {
+    if (
+      autoAnalyzeKey &&
+      autoAnalyzeKey !== lastAutoAnalyzeKeyRef.current &&
+      initialPgn &&
+      initialPgn.trim()
+    ) {
+      lastAutoAnalyzeKeyRef.current = autoAnalyzeKey;
+      setPgnText(initialPgn);
+      void handleAnalyzePgn(initialPgn);
+    }
+  }, [autoAnalyzeKey, initialPgn, handleAnalyzePgn]);
 
   const handleUploadPgnFile = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
