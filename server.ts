@@ -1244,6 +1244,400 @@ app.post('/api/analyze-chess-video', async (req, res) => {
   }
 });
 
+function buildValidatedPgnFromMoves(
+  rawMoves: string[],
+  startFenRaw: unknown,
+  eventTitle: string
+): { ok: true; pgn: string; validSans: string[]; skippedCount: number } | { ok: false; error: string } {
+  const startFen =
+    typeof startFenRaw === 'string' && startFenRaw.trim().split(/\s+/).length >= 4
+      ? startFenRaw.trim()
+      : undefined;
+
+  let chess: Chess;
+  try {
+    chess = startFen ? new Chess(startFen) : new Chess();
+  } catch {
+    chess = new Chess();
+  }
+
+  const validSans: string[] = [];
+  let skippedCount = 0;
+  for (const token of rawMoves) {
+    const cleaned = token
+      .trim()
+      .replace(/^\d+\.+\s*/, '')
+      .replace(/[!?]+$/g, '');
+    if (!cleaned) continue;
+    try {
+      const applied = chess.move(cleaned);
+      if (applied) {
+        validSans.push(applied.san);
+      } else {
+        skippedCount++;
+        break;
+      }
+    } catch {
+      skippedCount++;
+      break;
+    }
+  }
+
+  if (validSans.length === 0) {
+    return {
+      ok: false,
+      error: 'The detected moves could not be verified as a legal chess game. Please try a clearer video or link.',
+    };
+  }
+
+  const safeEvent = (eventTitle || 'Video Input Analysis').replace(/["\r\n]+/g, ' ').trim().slice(0, 80);
+  const pgnHeader = [
+    `[Event "${safeEvent}"]`,
+    '[Site "Prof.Chess AI Video-to-PGN"]',
+    `[Date "${new Date().toISOString().slice(0, 10).replace(/-/g, '.')}"]`,
+    '[White "White"]',
+    '[Black "Black"]',
+    '[Result "*"]',
+    ...(startFen ? [`[SetUp "1"]`, `[FEN "${startFen}"]`] : []),
+  ].join('\n');
+
+  const moveTextParts: string[] = [];
+  for (let i = 0; i < validSans.length; i += 2) {
+    const moveNum = Math.floor(i / 2) + 1;
+    const w = validSans[i];
+    const b = validSans[i + 1];
+    moveTextParts.push(b ? `${moveNum}. ${w} ${b}` : `${moveNum}. ${w}`);
+  }
+  const pgn = `${pgnHeader}\n\n${moveTextParts.join(' ')} *`;
+  return { ok: true, pgn, validSans, skippedCount };
+}
+
+function isSafeExternalHttpUrl(rawUrl: string): { ok: true; url: URL } | { ok: false; error: string } {
+  let parsed: URL;
+  try {
+    parsed = new URL(rawUrl.trim());
+  } catch {
+    return { ok: false, error: 'Please enter a valid video URL starting with https:// or http://.' };
+  }
+  if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
+    return { ok: false, error: 'Only http:// and https:// video links are supported.' };
+  }
+  const host = parsed.hostname.toLowerCase();
+  if (
+    host === 'localhost' ||
+    host === '::1' ||
+    host.endsWith('.local') ||
+    /^127\./.test(host) ||
+    /^10\./.test(host) ||
+    /^192\.168\./.test(host) ||
+    /^169\.254\./.test(host) ||
+    /^172\.(1[6-9]|2\d|3[0-1])\./.test(host)
+  ) {
+    return { ok: false, error: 'Private or local network URLs are not allowed.' };
+  }
+  return { ok: true, url: parsed };
+}
+
+function isYouTubeUrl(url: URL): boolean {
+  const host = url.hostname.toLowerCase().replace(/^www\./, '');
+  return (
+    host === 'youtube.com' ||
+    host === 'm.youtube.com' ||
+    host === 'youtu.be' ||
+    host === 'music.youtube.com'
+  );
+}
+
+function extractEmbeddedPgnMovesFromText(text: string): string[] {
+  if (!text) return [];
+  const match = text.match(/1\.\s*[KQRBN]?[a-h]?[1-8]?x?[a-h][1-8](?:=[QRBN])?[+#]?[\s\S]{10,2500}/);
+  if (!match) return [];
+  const candidate = match[0]
+    .replace(/\{[^}]*\}/g, ' ')
+    .replace(/\([^)]*\)/g, ' ')
+    .replace(/\b(1-0|0-1|1\/2-1\/2|\*)\b[\s\S]*$/, '');
+  const tokens = candidate
+    .split(/\s+/)
+    .map((t) => t.replace(/^\d+\.+/, '').replace(/[!?]+$/g, '').trim())
+    .filter(Boolean);
+
+  const chess = new Chess();
+  const valid: string[] = [];
+  for (const tok of tokens) {
+    try {
+      const m = chess.move(tok);
+      if (m) valid.push(m.san);
+      else break;
+    } catch {
+      break;
+    }
+  }
+  return valid.length >= 4 ? valid : [];
+}
+
+app.post('/api/analyze-chess-video-url', async (req, res) => {
+  try {
+    const rawUrl = typeof req.body?.url === 'string' ? req.body.url.trim() : '';
+    const check = isSafeExternalHttpUrl(rawUrl);
+    if (check.ok === false) {
+      res.status(400).json({ error: check.error });
+      return;
+    }
+
+    const targetUrl = check.url;
+    const yt = isYouTubeUrl(targetUrl);
+    let sourceTitle = '';
+    let pageDescription = '';
+    let directVideoUrl: string | null = null;
+    let previewImageUrl: string | null = null;
+
+    // Fetch lightweight page metadata (or check if URL is a direct video stream)
+    const directExt = /\.(mp4|webm|mov|m4v)(\?|$)/i.test(targetUrl.pathname);
+    let directVideoBuffer: { data: string; mimeType: string } | null = null;
+
+    try {
+      if (directExt) {
+        const vidRes = await fetch(targetUrl.toString(), {
+          headers: { 'User-Agent': 'Mozilla/5.0 (compatible; ProfChessBot/1.0)' },
+          signal: AbortSignal.timeout(15000),
+        });
+        const ct = (vidRes.headers.get('content-type') || 'video/mp4').split(';')[0].trim();
+        if (vidRes.ok && ct.startsWith('video/')) {
+          const arr = await vidRes.arrayBuffer();
+          if (arr.byteLength > 0 && arr.byteLength <= 18 * 1024 * 1024) {
+            directVideoBuffer = {
+              data: Buffer.from(arr).toString('base64'),
+              mimeType: ct,
+            };
+          }
+        }
+      } else {
+        const pageRes = await fetch(targetUrl.toString(), {
+          headers: {
+            'User-Agent':
+              'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/124.0.0.0 Safari/537.36',
+            Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+          },
+          signal: AbortSignal.timeout(10000),
+        });
+        const ct = (pageRes.headers.get('content-type') || '').toLowerCase();
+        if (pageRes.ok && ct.startsWith('video/')) {
+          const arr = await pageRes.arrayBuffer();
+          if (arr.byteLength > 0 && arr.byteLength <= 18 * 1024 * 1024) {
+            directVideoBuffer = {
+              data: Buffer.from(arr).toString('base64'),
+              mimeType: ct.split(';')[0].trim(),
+            };
+          }
+        } else if (pageRes.ok && ct.includes('text/html')) {
+          const html = (await pageRes.text()).slice(0, 200000);
+          const titleMatch =
+            html.match(/<meta[^>]+property=["']og:title["'][^>]+content=["']([^"']+)["']/i) ||
+            html.match(/<title[^>]*>([^<]+)<\/title>/i);
+          if (titleMatch?.[1]) sourceTitle = titleMatch[1].trim();
+
+          const descMatch =
+            html.match(/<meta[^>]+property=["']og:description["'][^>]+content=["']([^"']+)["']/i) ||
+            html.match(/<meta[^>]+name=["']description["'][^>]+content=["']([^"']+)["']/i);
+          if (descMatch?.[1]) pageDescription = descMatch[1].trim();
+
+          const ogVid = html.match(
+            /<meta[^>]+property=["']og:video(?::secure_url|:url)?["'][^>]+content=["']([^"']+)["']/i
+          );
+          if (ogVid?.[1] && /\.(mp4|webm|mov)(\?|$)/i.test(ogVid[1])) {
+            directVideoUrl = ogVid[1];
+          }
+
+          const ogImg = html.match(
+            /<meta[^>]+property=["']og:image["'][^>]+content=["']([^"']+)["']/i
+          );
+          if (ogImg?.[1]) previewImageUrl = ogImg[1];
+
+          // Fast path: if the page description/metadata already contains a valid PGN, validate immediately!
+          const embeddedMoves = extractEmbeddedPgnMovesFromText(`${sourceTitle}\n${pageDescription}`);
+          if (embeddedMoves.length >= 6) {
+            const built = buildValidatedPgnFromMoves(
+              embeddedMoves,
+              null,
+              sourceTitle || 'Video Link Analysis'
+            );
+            if (built.ok) {
+              res.json({
+                pgn: built.pgn,
+                moves: built.validSans,
+                movesCount: built.validSans.length,
+                orientation: 'white',
+                confidence: 'high',
+                sourceUrl: targetUrl.toString(),
+                sourceTitle: sourceTitle || targetUrl.hostname,
+                notes: 'Extracted verified PGN directly from the linked video description.',
+              });
+              return;
+            }
+          }
+        }
+      }
+    } catch {
+      // Continue to Gemini URL / video analysis even if metadata fetch timed out
+    }
+
+    // If an og:video direct mp4 was discovered, attempt to fetch it for visual analysis
+    if (!directVideoBuffer && directVideoUrl) {
+      const vidCheck = isSafeExternalHttpUrl(directVideoUrl);
+      if (vidCheck.ok) {
+        try {
+          const vidRes = await fetch(vidCheck.url.toString(), {
+            signal: AbortSignal.timeout(12000),
+          });
+          const ct = (vidRes.headers.get('content-type') || 'video/mp4').split(';')[0].trim();
+          if (vidRes.ok && ct.startsWith('video/')) {
+            const arr = await vidRes.arrayBuffer();
+            if (arr.byteLength > 0 && arr.byteLength <= 18 * 1024 * 1024) {
+              directVideoBuffer = {
+                data: Buffer.from(arr).toString('base64'),
+                mimeType: ct,
+              };
+            }
+          }
+        } catch {}
+      }
+    }
+
+    const ai = getAI();
+    if (!ai) {
+      res.status(503).json({
+        error:
+          'AI Video Vision service is not configured on this server (missing GEMINI_API_KEY). Please configure GEMINI_API_KEY or paste a PGN directly.',
+      });
+      return;
+    }
+
+    const parts: any[] = [
+      {
+        text: `${VIDEO_TO_PGN_PROMPT}
+Source URL: ${targetUrl.toString()}
+${sourceTitle ? `Video Title: ${sourceTitle}` : ''}
+${pageDescription ? `Video Description: ${pageDescription}` : ''}
+Watch/inspect the chess game from this video link and return the exact chronological legal SAN moves in JSON.`,
+      },
+    ];
+
+    if (yt) {
+      // Gemini natively supports YouTube URLs via fileData.fileUri
+      parts.push({
+        fileData: {
+          fileUri: targetUrl.toString(),
+          mimeType: 'video/mp4',
+        },
+      });
+    } else if (directVideoBuffer) {
+      parts.push({
+        inlineData: {
+          mimeType: directVideoBuffer.mimeType,
+          data: directVideoBuffer.data,
+        },
+      });
+    } else if (previewImageUrl) {
+      const imgCheck = isSafeExternalHttpUrl(previewImageUrl);
+      if (imgCheck.ok) {
+        try {
+          const imgRes = await fetch(imgCheck.url.toString(), { signal: AbortSignal.timeout(8000) });
+          const ct = (imgRes.headers.get('content-type') || 'image/jpeg').split(';')[0].trim();
+          if (imgRes.ok && ct.startsWith('image/')) {
+            const arr = await imgRes.arrayBuffer();
+            if (arr.byteLength > 0 && arr.byteLength <= 5 * 1024 * 1024) {
+              parts.push({
+                inlineData: {
+                  mimeType: ct,
+                  data: Buffer.from(arr).toString('base64'),
+                },
+              });
+            }
+          }
+        } catch {}
+      }
+    }
+
+    const response = await ai.models.generateContent({
+      model: 'gemini-3.8-flash',
+      contents: [{ role: 'user', parts }],
+      config: { temperature: 0.1 },
+    });
+
+    const rawText = (response.text || '')
+      .trim()
+      .replace(/^```(?:json)?\s*/i, '')
+      .replace(/\s*```$/, '');
+
+    let parsed: any;
+    try {
+      parsed = JSON.parse(rawText);
+    } catch {
+      const jsonMatch = rawText.match(/\{[\s\S]*\}/);
+      if (!jsonMatch) {
+        res.status(422).json({
+          error:
+            'Could not extract a chess game from this link. Try a public YouTube chess video, a direct .mp4 link, or upload the video file directly.',
+        });
+        return;
+      }
+      parsed = JSON.parse(jsonMatch[0]);
+    }
+
+    const rawMoves: string[] = Array.isArray(parsed?.moves)
+      ? parsed.moves.filter((m: unknown): m is string => typeof m === 'string' && m.trim().length > 0)
+      : [];
+
+    if (rawMoves.length === 0) {
+      res.status(422).json({
+        error:
+          typeof parsed?.notes === 'string' && parsed.notes.trim()
+            ? parsed.notes.trim()
+            : 'No legal chess moves could be recognized from this video link. Try a clearer public YouTube video or upload the video file directly.',
+      });
+      return;
+    }
+
+    const built = buildValidatedPgnFromMoves(
+      rawMoves,
+      parsed?.startFen,
+      sourceTitle || 'Video Link Analysis'
+    );
+    if (built.ok === false) {
+      res.status(422).json({ error: built.error });
+      return;
+    }
+
+    const noteParts: string[] = [];
+    if (typeof parsed?.notes === 'string' && parsed.notes.trim()) {
+      noteParts.push(parsed.notes.trim());
+    }
+    if (built.skippedCount > 0) {
+      noteParts.push(`Stopped cleanly after ${built.validSans.length} verified legal moves.`);
+    }
+
+    res.json({
+      pgn: built.pgn,
+      moves: built.validSans,
+      movesCount: built.validSans.length,
+      orientation: parsed?.orientation === 'black' ? 'black' : 'white',
+      confidence:
+        parsed?.confidence === 'high' || parsed?.confidence === 'low'
+          ? parsed.confidence
+          : 'medium',
+      sourceUrl: targetUrl.toString(),
+      sourceTitle: sourceTitle || targetUrl.hostname,
+      notes: noteParts.length > 0 ? noteParts.join(' ') : undefined,
+    });
+  } catch (error) {
+    console.error('Chess video URL analysis error:', error);
+    res.status(502).json({
+      error:
+        'Could not process this video link right now. Make sure the link is public (e.g., YouTube or direct .mp4), or download and upload the video file directly.',
+    });
+  }
+});
+
 // Vite middleware in dev; static serving in production
 async function startServer() {
   if (process.env.NODE_ENV !== 'production') {

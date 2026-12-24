@@ -14,6 +14,8 @@ export interface VideoToPgnResponse {
   confidence: 'high' | 'medium' | 'low';
   notes?: string;
   framesAnalyzed: number;
+  sourceUrl?: string;
+  sourceTitle?: string;
 }
 
 const SUPPORTED_VIDEO_EXTENSIONS = new Set(['mp4', 'webm', 'mov', 'm4v', 'ogg']);
@@ -246,5 +248,85 @@ export async function analyzeChessVideoToPgn(
       payload.confidence === 'high' || payload.confidence === 'low' ? payload.confidence : 'medium',
     notes: typeof payload.notes === 'string' ? payload.notes : undefined,
     framesAnalyzed: frames.length,
+  };
+}
+
+export async function analyzeChessVideoUrlToPgn(
+  rawUrl: string,
+  onProgress?: (progress: VideoAnalysisProgress) => void
+): Promise<VideoToPgnResponse> {
+  const trimmed = rawUrl.trim();
+  let parsedUrl: URL;
+  try {
+    parsedUrl = new URL(trimmed);
+  } catch {
+    throw new Error('Please paste a valid video link (e.g. https://youtube.com/watch?v=... or a direct video URL).');
+  }
+  if (parsedUrl.protocol !== 'https:' && parsedUrl.protocol !== 'http:') {
+    throw new Error('Only http:// and https:// video links are supported.');
+  }
+
+  onProgress?.({
+    stage: 'loading',
+    percent: 20,
+    message: `Opening video link (${parsedUrl.hostname})...`,
+  });
+
+  onProgress?.({
+    stage: 'converting',
+    percent: 55,
+    message: 'Analyzing linked chess video and converting moves to PGN...',
+  });
+
+  const response = await fetch('/api/analyze-chess-video-url', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ url: trimmed }),
+  });
+
+  const payload = await response.json().catch(() => ({}));
+
+  if (!response.ok) {
+    throw new Error(
+      typeof payload?.error === 'string' && payload.error.trim()
+        ? payload.error
+        : 'Could not extract a chess game from this video link. Try a public YouTube chess video or upload the video file directly.'
+    );
+  }
+
+  onProgress?.({
+    stage: 'validating',
+    percent: 90,
+    message: 'Validating extracted PGN moves...',
+  });
+
+  const pgn = typeof payload?.pgn === 'string' ? payload.pgn.trim() : '';
+  const parsed = parsePgnGame(pgn);
+  if (parsed.ok === false) {
+    throw new Error(
+      parsed.error || 'No legal chess moves could be reconstructed from this video link.'
+    );
+  }
+  if (parsed.game.moves.length === 0) {
+    throw new Error('No legal chess moves could be reconstructed from this video link.');
+  }
+
+  onProgress?.({
+    stage: 'validating',
+    percent: 100,
+    message: `Extracted ${parsed.game.moves.length} legal moves — launching Stockfish analysis!`,
+  });
+
+  return {
+    pgn,
+    moves: parsed.game.moves.map((m) => m.san),
+    movesCount: parsed.game.moves.length,
+    orientation: payload.orientation === 'black' ? 'black' : 'white',
+    confidence:
+      payload.confidence === 'high' || payload.confidence === 'low' ? payload.confidence : 'medium',
+    notes: typeof payload.notes === 'string' ? payload.notes : undefined,
+    framesAnalyzed: 0,
+    sourceUrl: typeof payload.sourceUrl === 'string' ? payload.sourceUrl : trimmed,
+    sourceTitle: typeof payload.sourceTitle === 'string' ? payload.sourceTitle : parsedUrl.hostname,
   };
 }

@@ -42,6 +42,8 @@ import {
   Home,
   Camera,
   Video,
+  Link2,
+  ExternalLink,
   Loader2,
   AlertCircle,
 } from 'lucide-react';
@@ -76,6 +78,7 @@ import {
 } from '../utils/screenshotAnalyzer';
 import {
   analyzeChessVideoToPgn,
+  analyzeChessVideoUrlToPgn,
   VideoAnalysisProgress,
   VideoToPgnResponse,
 } from '../utils/videoAnalyzer';
@@ -269,6 +272,7 @@ export const PracticeModeModal: React.FC<PracticeModeModalProps> = ({
   const [videoError, setVideoError] = useState<string | null>(null);
   const [videoResult, setVideoResult] = useState<VideoToPgnResponse | null>(null);
   const [videoFileName, setVideoFileName] = useState<string | null>(null);
+  const [videoLinkInput, setVideoLinkInput] = useState<string>('');
   const analysisRequestIdRef = useRef<number>(0);
   const [pgnBoardHighlight, setPgnBoardHighlight] = useState<{
     lastMove: { from: string; to: string } | null;
@@ -1558,6 +1562,45 @@ export const PracticeModeModal: React.FC<PracticeModeModalProps> = ({
       suggestedArrow: payload.suggestedArrow,
     });
   }, []);
+
+  const handleAnalyzeVideoLink = async () => {
+    const trimmed = videoLinkInput.trim();
+    if (!trimmed) {
+      setVideoError('Please paste a YouTube or video link first.');
+      return;
+    }
+
+    setVideoFileName(trimmed);
+    setIsAnalyzingVideo(true);
+    setVideoError(null);
+    setVideoResult(null);
+    setVideoProgress({
+      stage: 'loading',
+      percent: 10,
+      message: 'Opening video link for PGN extraction...',
+    });
+
+    try {
+      const result = await analyzeChessVideoUrlToPgn(trimmed, (prog) => {
+        setVideoProgress(prog);
+      });
+      setVideoResult(result);
+      setVideoImportedPgn(result.pgn);
+      setVideoAutoAnalyzeKey((prev) => prev + 1);
+      setEditorSubMode('pgn');
+      setIsAnalysisMode(false);
+      setIsAnalyzing(false);
+      setAnalysisError(null);
+    } catch (err) {
+      setVideoError(
+        err instanceof Error
+          ? err.message
+          : 'Could not extract a chess game from this link. Please try a public YouTube video or upload a video file.'
+      );
+    } finally {
+      setIsAnalyzingVideo(false);
+    }
+  };
 
   const handleVideoFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -3600,6 +3643,72 @@ export const PracticeModeModal: React.FC<PracticeModeModalProps> = ({
                       </button>
                     </div>
 
+                    {/* Video Link Input (YouTube, Shorts, Instagram, Twitch, Direct MP4, etc.) */}
+                    <div className="rounded-xl border border-fuchsia-500/25 bg-black/35 p-4 space-y-2.5">
+                      <div className="flex items-center gap-2 text-xs font-bold text-fuchsia-200">
+                        <Link2 className="w-4 h-4 text-fuchsia-400" />
+                        <span>Paste Video Link (YouTube, Shorts, Instagram, Vimeo, or Direct Video URL)</span>
+                      </div>
+                      <div className="flex flex-col sm:flex-row gap-2">
+                        <input
+                          id="input-video-url"
+                          type="url"
+                          value={videoLinkInput}
+                          onChange={(e) => setVideoLinkInput(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter' && !isAnalyzingVideo && videoLinkInput.trim()) {
+                              void handleAnalyzeVideoLink();
+                            }
+                          }}
+                          placeholder="https://www.youtube.com/watch?v=... or any video link"
+                          disabled={isAnalyzingVideo}
+                          className="flex-1 rounded-xl border border-zinc-700 bg-zinc-950/90 px-3.5 py-2.5 text-xs text-zinc-100 placeholder:text-zinc-500 focus:border-fuchsia-400 focus:outline-none disabled:opacity-50"
+                        />
+                        <div className="flex items-center gap-2">
+                          <button
+                            id="btn-open-video-link"
+                            type="button"
+                            disabled={!videoLinkInput.trim()}
+                            onClick={() => {
+                              try {
+                                const parsed = new URL(videoLinkInput.trim());
+                                if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+                                  window.open(parsed.toString(), '_blank', 'noopener,noreferrer');
+                                }
+                              } catch {
+                                setVideoError('Please enter a valid http:// or https:// link to open.');
+                              }
+                            }}
+                            className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-700 bg-zinc-900 px-3 py-2.5 text-xs font-bold text-zinc-200 hover:border-fuchsia-400/50 hover:text-white disabled:opacity-40 transition-colors cursor-pointer"
+                            title="Open link in a new tab"
+                          >
+                            <ExternalLink className="w-3.5 h-3.5" />
+                            <span>Open Link</span>
+                          </button>
+                          <button
+                            id="btn-analyze-video-link"
+                            type="button"
+                            disabled={isAnalyzingVideo || !videoLinkInput.trim()}
+                            onClick={() => void handleAnalyzeVideoLink()}
+                            className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-fuchsia-500 to-rose-500 px-4 py-2.5 text-xs font-black uppercase tracking-wider text-white shadow-md hover:from-fuchsia-400 hover:to-rose-400 disabled:opacity-45 transition-all cursor-pointer whitespace-nowrap"
+                          >
+                            {isAnalyzingVideo ? (
+                              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                            ) : (
+                              <Sparkles className="w-3.5 h-3.5" />
+                            )}
+                            <span>Analyse Link</span>
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-3 text-[11px] font-bold uppercase tracking-widest text-zinc-500">
+                      <div className="h-px flex-1 bg-zinc-800" />
+                      <span>OR UPLOAD VIDEO FILE</span>
+                      <div className="h-px flex-1 bg-zinc-800" />
+                    </div>
+
                     {/* Drop / Upload Target Area */}
                     <button
                       type="button"
@@ -3653,19 +3762,34 @@ export const PracticeModeModal: React.FC<PracticeModeModalProps> = ({
                       <div className="rounded-xl border border-emerald-500/35 bg-emerald-950/20 p-4 space-y-2.5">
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <div className="text-xs font-bold text-emerald-300">
-                            Converted {videoResult.movesCount} legal moves from {videoResult.framesAnalyzed} frames ({videoResult.confidence} confidence)
+                            {videoResult.sourceUrl
+                              ? `Converted ${videoResult.movesCount} legal moves from ${videoResult.sourceTitle || 'video link'} (${videoResult.confidence} confidence)`
+                              : `Converted ${videoResult.movesCount} legal moves from ${videoResult.framesAnalyzed} frames (${videoResult.confidence} confidence)`}
                           </div>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setVideoImportedPgn(videoResult.pgn);
-                              setVideoAutoAnalyzeKey((prev) => prev + 1);
-                              setEditorSubMode('pgn');
-                            }}
-                            className="rounded-lg bg-emerald-500 px-3 py-1.5 text-xs font-black text-zinc-950 hover:bg-emerald-400 transition-colors cursor-pointer"
-                          >
-                            Open Full PGN Analysis
-                          </button>
+                          <div className="flex items-center gap-2">
+                            {videoResult.sourceUrl && (
+                              <a
+                                href={videoResult.sourceUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1 rounded-lg border border-emerald-500/40 bg-emerald-950/40 px-2.5 py-1.5 text-xs font-bold text-emerald-200 hover:bg-emerald-900/50 transition-colors"
+                              >
+                                <ExternalLink className="w-3 h-3" />
+                                <span>Open Video</span>
+                              </a>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setVideoImportedPgn(videoResult.pgn);
+                                setVideoAutoAnalyzeKey((prev) => prev + 1);
+                                setEditorSubMode('pgn');
+                              }}
+                              className="rounded-lg bg-emerald-500 px-3 py-1.5 text-xs font-black text-zinc-950 hover:bg-emerald-400 transition-colors cursor-pointer"
+                            >
+                              Open Full PGN Analysis
+                            </button>
+                          </div>
                         </div>
                         <pre className="max-h-28 overflow-y-auto rounded-lg bg-black/50 p-2.5 text-[11px] font-mono text-zinc-300 whitespace-pre-wrap">
                           {videoResult.pgn}
