@@ -1,3 +1,4 @@
+import { Chess } from 'chess.js';
 import { parsePgnGame } from './pgnParser';
 
 export interface VideoAnalysisProgress {
@@ -20,8 +21,8 @@ export interface VideoToPgnResponse {
 
 const SUPPORTED_VIDEO_EXTENSIONS = new Set(['mp4', 'webm', 'mov', 'm4v', 'ogg']);
 const MAX_VIDEO_SIZE_BYTES = 120 * 1024 * 1024; // 120 MB
-const MAX_KEY_FRAMES = 14;
-const SAMPLE_CANDIDATES = 28;
+const MAX_KEY_FRAMES = 10;
+const SAMPLE_CANDIDATES = 24;
 
 function computeFrameDiff(a: Uint8ClampedArray, b: Uint8ClampedArray): number {
   if (a.length !== b.length || a.length === 0) return 1;
@@ -39,6 +40,9 @@ function computeFrameDiff(a: Uint8ClampedArray, b: Uint8ClampedArray): number {
 
 async function extractKeyBoardFrames(
   file: File,
+  maxFrames: number,
+  maxDim: number,
+  jpegQuality: number,
   onProgress?: (progress: VideoAnalysisProgress) => void
 ): Promise<{ frames: string[]; durationSec: number }> {
   const ext = file.name.toLowerCase().split('.').pop() || '';
@@ -83,10 +87,9 @@ async function extractKeyBoardFrames(
       throw new Error('The selected video appears to be empty or corrupted.');
     }
 
-    const maxDim = 512;
-    const scale = Math.min(1, maxDim / Math.max(video.videoWidth || 512, video.videoHeight || 512));
-    const width = Math.max(160, Math.round((video.videoWidth || 512) * scale));
-    const height = Math.max(160, Math.round((video.videoHeight || 288) * scale));
+    const scale = Math.min(1, maxDim / Math.max(video.videoWidth || maxDim, video.videoHeight || maxDim));
+    const width = Math.max(160, Math.round((video.videoWidth || maxDim) * scale));
+    const height = Math.max(160, Math.round((video.videoHeight || Math.round(maxDim * 0.6)) * scale));
 
     const canvas = document.createElement('canvas');
     canvas.width = width;
@@ -96,13 +99,12 @@ async function extractKeyBoardFrames(
       throw new Error('Browser canvas is unavailable for video frame extraction.');
     }
 
-    // Small thumbnail canvas for fast change-detection deduplication
     const diffCanvas = document.createElement('canvas');
     diffCanvas.width = 64;
     diffCanvas.height = 64;
     const diffCtx = diffCanvas.getContext('2d', { willReadFrequently: true });
 
-    const sampleCount = Math.min(SAMPLE_CANDIDATES, Math.max(6, Math.ceil(duration * 1.5)));
+    const sampleCount = Math.min(SAMPLE_CANDIDATES, Math.max(6, Math.ceil(duration * 1.2)));
     const candidateFrames: { base64: string; diffScore: number }[] = [];
     let prevPixels: Uint8ClampedArray | null = null;
 
@@ -145,10 +147,9 @@ async function extractKeyBoardFrames(
         prevPixels = new Uint8ClampedArray(curPixels);
       }
 
-      // Keep first frame, last frame, and frames where the board visually changed
       const isEdge = i === 0 || i === sampleCount - 1;
       if (isEdge || diffScore >= 0.008) {
-        const dataUrl = canvas.toDataURL('image/jpeg', 0.72);
+        const dataUrl = canvas.toDataURL('image/jpeg', jpegQuality);
         const base64 = dataUrl.split(',')[1] || '';
         if (base64) {
           candidateFrames.push({ base64, diffScore });
@@ -157,7 +158,7 @@ async function extractKeyBoardFrames(
 
       onProgress?.({
         stage: 'extracting',
-        percent: 10 + Math.round(((i + 1) / sampleCount) * 42),
+        percent: 10 + Math.round(((i + 1) / sampleCount) * 40),
         message: `Extracting board frames (${i + 1}/${sampleCount})...`,
       });
     }
@@ -166,14 +167,13 @@ async function extractKeyBoardFrames(
       throw new Error('Could not extract any readable frames from this video.');
     }
 
-    // Evenly subsample if more than MAX_KEY_FRAMES were captured
     let selected: string[];
-    if (candidateFrames.length <= MAX_KEY_FRAMES) {
+    if (candidateFrames.length <= maxFrames) {
       selected = candidateFrames.map((f) => f.base64);
     } else {
       selected = [];
-      for (let k = 0; k < MAX_KEY_FRAMES; k++) {
-        const idx = Math.round((k / (MAX_KEY_FRAMES - 1)) * (candidateFrames.length - 1));
+      for (let k = 0; k < maxFrames; k++) {
+        const idx = Math.round((k / (maxFrames - 1)) * (candidateFrames.length - 1));
         selected.push(candidateFrames[idx].base64);
       }
     }
@@ -184,18 +184,130 @@ async function extractKeyBoardFrames(
   }
 }
 
-export async function analyzeChessVideoToPgn(
-  file: File,
+/**
+ * Fallback: if multi-frame video endpoint is unreachable (e.g., 404/413 proxy limit),
+ * recognize each key frame via the existing /api/analyze-screenshot endpoint and
+ * reconstruct legal chess moves between consecutive board placements using chess.js.
+ */
+async function reconstructPgnViaFrameScreenshots(
+  frames: string[],
   onProgress?: (progress: VideoAnalysisProgress) => void
-): Promise<VideoToPgnResponse> {
-  const { frames, durationSec } = await extractKeyBoardFrames(file, onProgress);
+): Promise<VideoToPgnResponse | null> {
+  const placements: { placement: string; fen: string; orientation: 'white' | 'black' }[] = [];
+  const sampleFrames = frames.slice(0, 8);
 
-  onProgress?.({
-    stage: 'converting',
-    percent: 62,
-    message: `Converting ${frames.length} board frames into PGN with AI Vision...`,
-  });
+  for (let i = 0; i < sampleFrames.length; i++) {
+    onProgress?.({
+      stage: 'converting',
+      percent: 62 + Math.round(((i + 1) / sampleFrames.length) * 24),
+      message: `Analyzing board frame ${i + 1}/${sampleFrames.length} with Prof.Chess AI...`,
+    });
+    try {
+      const res = await fetch('/api/analyze-screenshot', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ imageBase64: sampleFrames[i], mimeType: 'image/jpeg' }),
+      });
+      if (!res.ok) continue;
+      const data = await res.json().catch(() => null);
+      if (typeof data?.fen === 'string' && data.fen.trim()) {
+        const placement = data.fen.trim().split(/\s+/)[0];
+        if (placements.length === 0 || placements[placements.length - 1].placement !== placement) {
+          placements.push({
+            placement,
+            fen: data.fen.trim(),
+            orientation: data.orientation === 'black' ? 'black' : 'white',
+          });
+        }
+      }
+    } catch {
+      // Skip unreadable frame
+    }
+  }
 
+  if (placements.length < 2) return null;
+
+  const startFen = placements[0].fen;
+  let chess: Chess;
+  try {
+    chess = new Chess(startFen);
+  } catch {
+    chess = new Chess();
+  }
+
+  const moves: string[] = [];
+  for (let i = 1; i < placements.length; i++) {
+    const targetPlacement = placements[i].placement;
+    const legal1 = chess.moves({ verbose: true });
+    let matched = false;
+
+    // 1-ply search
+    for (const m1 of legal1) {
+      const c1 = new Chess(chess.fen());
+      c1.move(m1);
+      if (c1.fen().split(/\s+/)[0] === targetPlacement) {
+        chess.move(m1);
+        moves.push(m1.san);
+        matched = true;
+        break;
+      }
+    }
+    if (matched) continue;
+
+    // 2-ply search (when a frame skipped one half-move)
+    outer2: for (const m1 of legal1) {
+      const c1 = new Chess(chess.fen());
+      c1.move(m1);
+      for (const m2 of c1.moves({ verbose: true })) {
+        const c2 = new Chess(c1.fen());
+        c2.move(m2);
+        if (c2.fen().split(/\s+/)[0] === targetPlacement) {
+          chess.move(m1);
+          chess.move(m2);
+          moves.push(m1.san, m2.san);
+          matched = true;
+          break outer2;
+        }
+      }
+    }
+  }
+
+  if (moves.length === 0) return null;
+
+  const isStandardStart =
+    startFen.split(/\s+/)[0] === 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR';
+  const header = [
+    '[Event "Video Input Analysis"]',
+    '[Site "Prof.Chess AI Video-to-PGN"]',
+    `[Date "${new Date().toISOString().slice(0, 10).replace(/-/g, '.')}"]`,
+    '[White "White"]',
+    '[Black "Black"]',
+    '[Result "*"]',
+    ...(!isStandardStart ? [`[SetUp "1"]`, `[FEN "${startFen}"]`] : []),
+  ].join('\n');
+
+  const moveParts: string[] = [];
+  for (let i = 0; i < moves.length; i += 2) {
+    const num = Math.floor(i / 2) + 1;
+    moveParts.push(moves[i + 1] ? `${num}. ${moves[i]} ${moves[i + 1]}` : `${num}. ${moves[i]}`);
+  }
+  const pgn = `${header}\n\n${moveParts.join(' ')} *`;
+
+  return {
+    pgn,
+    moves,
+    movesCount: moves.length,
+    orientation: placements[0].orientation,
+    confidence: 'medium',
+    framesAnalyzed: sampleFrames.length,
+    notes: 'Reconstructed moves frame-by-frame with Prof.Chess Vision AI.',
+  };
+}
+
+async function postVideoFramesToServer(
+  frames: string[],
+  durationSec: number
+): Promise<{ ok: true; payload: any } | { ok: false; status: number; error: string }> {
   const response = await fetch('/api/analyze-chess-video', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -206,15 +318,66 @@ export async function analyzeChessVideoToPgn(
     }),
   });
 
-  const payload = await response.json().catch(() => ({}));
+  const rawText = await response.text().catch(() => '');
+  let payload: any = {};
+  try {
+    payload = rawText ? JSON.parse(rawText) : {};
+  } catch {
+    payload = {};
+  }
 
   if (!response.ok) {
-    throw new Error(
+    const msg =
       typeof payload?.error === 'string' && payload.error.trim()
-        ? payload.error
-        : 'Could not convert this chess video into PGN. Please upload a clearer top-down board recording.'
-    );
+        ? payload.error.trim()
+        : `Server returned HTTP ${response.status}${rawText && !rawText.trim().startsWith('<') ? `: ${rawText.slice(0, 120)}` : ''}`;
+    return { ok: false, status: response.status, error: msg };
   }
+
+  return { ok: true, payload };
+}
+
+export async function analyzeChessVideoToPgn(
+  file: File,
+  onProgress?: (progress: VideoAnalysisProgress) => void
+): Promise<VideoToPgnResponse> {
+  // Compact 10-frame payload (~220-350 KB total) so it passes cleanly through every reverse proxy
+  const { frames, durationSec } = await extractKeyBoardFrames(file, MAX_KEY_FRAMES, 384, 0.62, onProgress);
+
+  onProgress?.({
+    stage: 'converting',
+    percent: 60,
+    message: `Prof.Chess AI is watching ${frames.length} board frames and converting to PGN...`,
+  });
+
+  let attempt = await postVideoFramesToServer(frames, durationSec);
+
+  // Auto-retry with ultra-compact 6 frames if proxy rejected payload size or timed out (413/502/504)
+  if (attempt.ok === false && (attempt.status === 413 || attempt.status === 502 || attempt.status === 504)) {
+    onProgress?.({
+      stage: 'converting',
+      percent: 68,
+      message: 'Optimizing video frames and retrying with Prof.Chess AI...',
+    });
+    const compact = await extractKeyBoardFrames(file, 6, 320, 0.58);
+    attempt = await postVideoFramesToServer(compact.frames, compact.durationSec);
+  }
+
+  // Fallback to frame-by-frame /api/analyze-screenshot + chess.js move reconstruction if /api/analyze-chess-video failed
+  if (attempt.ok === false) {
+    const fallbackResult = await reconstructPgnViaFrameScreenshots(frames, onProgress);
+    if (fallbackResult) {
+      onProgress?.({
+        stage: 'validating',
+        percent: 100,
+        message: `Extracted ${fallbackResult.movesCount} legal moves — launching Stockfish analysis!`,
+      });
+      return fallbackResult;
+    }
+    throw new Error(attempt.error);
+  }
+
+  const payload = attempt.payload;
 
   onProgress?.({
     stage: 'validating',
@@ -278,7 +441,7 @@ export async function analyzeChessVideoUrlToPgn(
   onProgress?.({
     stage: 'converting',
     percent: 55,
-    message: 'Analyzing linked chess video and converting moves to PGN...',
+    message: 'Prof.Chess AI is watching the linked chess video and converting moves to PGN...',
   });
 
   const response = await fetch('/api/analyze-chess-video-url', {
@@ -287,13 +450,19 @@ export async function analyzeChessVideoUrlToPgn(
     body: JSON.stringify({ url: trimmed }),
   });
 
-  const payload = await response.json().catch(() => ({}));
+  const rawText = await response.text().catch(() => '');
+  let payload: any = {};
+  try {
+    payload = rawText ? JSON.parse(rawText) : {};
+  } catch {
+    payload = {};
+  }
 
   if (!response.ok) {
     throw new Error(
       typeof payload?.error === 'string' && payload.error.trim()
-        ? payload.error
-        : 'Could not extract a chess game from this video link. Try a public YouTube chess video or upload the video file directly.'
+        ? payload.error.trim()
+        : `Could not analyze this video link (HTTP ${response.status}). Make sure the server is updated and the link is public.`
     );
   }
 
