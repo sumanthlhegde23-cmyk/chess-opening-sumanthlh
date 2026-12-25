@@ -12,11 +12,39 @@ import { buildChessLanguageInstruction, getLanguageName } from './src/utils/aiLa
 
 dotenv.config();
 
-const __filename = fileURLToPath(import.meta.url);
+const __filename =
+  typeof import.meta?.url === 'string' && import.meta.url
+    ? fileURLToPath(import.meta.url)
+    : path.resolve(process.cwd(), 'server.ts');
 const __dirname = path.dirname(__filename);
 
+const VISION_MODELS = ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-3.8-flash'];
+
+async function generateVisionContentWithFallback(
+  ai: GoogleGenAI,
+  parts: any[],
+  temperature = 0.1
+): Promise<string> {
+  let lastError: unknown = null;
+  for (const model of VISION_MODELS) {
+    try {
+      const response = await ai.models.generateContent({
+        model,
+        contents: [{ role: 'user', parts }],
+        config: { temperature },
+      });
+      const text = (response.text || '').trim();
+      if (text) return text;
+    } catch (err) {
+      lastError = err;
+      console.warn(`Vision model "${model}" failed, trying next fallback:`, err instanceof Error ? err.message : err);
+    }
+  }
+  throw lastError || new Error('All configured Gemini Vision models failed to respond.');
+}
+
 const app = express();
-const PORT = 3000;
+const PORT = Number(process.env.PORT) || 3000;
 
 app.use(express.json({ limit: '25mb' }));
 
@@ -991,29 +1019,21 @@ app.post('/api/analyze-screenshot', async (req, res) => {
     }
 
     const cleanBase64 = imageBase64.replace(/^data:image\/[a-z+]+;base64,/i, '').trim();
-    const response = await ai.models.generateContent({
-      model: 'gemini-3.8-flash',
-      contents: [
-        {
-          role: 'user',
-          parts: [
-            { text: SCREENSHOT_VISION_PROMPT },
-            {
-              inlineData: {
-                mimeType: normalizedMime === 'image/jpg' ? 'image/jpeg' : normalizedMime,
-                data: cleanBase64,
-              },
+    const rawText = (
+      await generateVisionContentWithFallback(
+        ai,
+        [
+          { text: SCREENSHOT_VISION_PROMPT },
+          {
+            inlineData: {
+              mimeType: normalizedMime === 'image/jpg' ? 'image/jpeg' : normalizedMime,
+              data: cleanBase64,
             },
-          ],
-        },
-      ],
-      config: {
-        temperature: 0.1,
-      },
-    });
-
-    const rawText = (response.text || '')
-      .trim()
+          },
+        ],
+        0.1
+      )
+    )
       .replace(/^```(?:json)?\s*/i, '')
       .replace(/\s*```$/, '');
 
@@ -1117,14 +1137,7 @@ app.post('/api/analyze-chess-video', async (req, res) => {
       })),
     ];
 
-    const response = await ai.models.generateContent({
-      model: 'gemini-3.8-flash',
-      contents: [{ role: 'user', parts }],
-      config: { temperature: 0.1 },
-    });
-
-    const rawText = (response.text || '')
-      .trim()
+    const rawText = (await generateVisionContentWithFallback(ai, parts, 0.1))
       .replace(/^```(?:json)?\s*/i, '')
       .replace(/\s*```$/, '');
 
@@ -1142,9 +1155,12 @@ app.post('/api/analyze-chess-video', async (req, res) => {
       parsed = JSON.parse(jsonMatch[0]);
     }
 
-    const rawMoves: string[] = Array.isArray(parsed?.moves)
+    let rawMoves: string[] = Array.isArray(parsed?.moves)
       ? parsed.moves.filter((m: unknown): m is string => typeof m === 'string' && m.trim().length > 0)
       : [];
+    if (rawMoves.length === 0 && typeof parsed?.pgn === 'string' && parsed.pgn.trim()) {
+      rawMoves = extractEmbeddedPgnMovesFromText(parsed.pgn);
+    }
 
     if (rawMoves.length === 0) {
       res.status(422).json({
@@ -1156,79 +1172,24 @@ app.post('/api/analyze-chess-video', async (req, res) => {
       return;
     }
 
-    // Validate reconstructed moves legally with chess.js and build clean PGN
-    const startFen =
-      typeof parsed?.startFen === 'string' && parsed.startFen.trim().split(/\s+/).length >= 4
-        ? parsed.startFen.trim()
-        : undefined;
-
-    let chess: Chess;
-    try {
-      chess = startFen ? new Chess(startFen) : new Chess();
-    } catch {
-      chess = new Chess();
-    }
-
-    const validSans: string[] = [];
-    let skippedCount = 0;
-    for (const token of rawMoves) {
-      const cleaned = token
-        .trim()
-        .replace(/^\d+\.+\s*/, '')
-        .replace(/[!?]+$/g, '');
-      if (!cleaned) continue;
-      try {
-        const applied = chess.move(cleaned);
-        if (applied) {
-          validSans.push(applied.san);
-        } else {
-          skippedCount++;
-          break;
-        }
-      } catch {
-        skippedCount++;
-        break;
-      }
-    }
-
-    if (validSans.length === 0) {
-      res.status(422).json({
-        error: 'The detected moves could not be verified as a legal chess game. Please try a clearer video recording.',
-      });
+    const built = buildValidatedPgnFromMoves(rawMoves, parsed?.startFen, 'Video Input Analysis');
+    if (built.ok === false) {
+      res.status(422).json({ error: built.error });
       return;
     }
-
-    const pgnHeader = [
-      '[Event "Video Input Analysis"]',
-      '[Site "Prof.Chess AI Video-to-PGN"]',
-      `[Date "${new Date().toISOString().slice(0, 10).replace(/-/g, '.')}"]`,
-      '[White "White"]',
-      '[Black "Black"]',
-      '[Result "*"]',
-      ...(startFen ? [`[SetUp "1"]`, `[FEN "${startFen}"]`] : []),
-    ].join('\n');
-
-    const moveTextParts: string[] = [];
-    for (let i = 0; i < validSans.length; i += 2) {
-      const moveNum = Math.floor(i / 2) + 1;
-      const w = validSans[i];
-      const b = validSans[i + 1];
-      moveTextParts.push(b ? `${moveNum}. ${w} ${b}` : `${moveNum}. ${w}`);
-    }
-    const pgn = `${pgnHeader}\n\n${moveTextParts.join(' ')} *`;
 
     const noteParts: string[] = [];
     if (typeof parsed?.notes === 'string' && parsed.notes.trim()) {
       noteParts.push(parsed.notes.trim());
     }
-    if (skippedCount > 0) {
-      noteParts.push(`Stopped cleanly after ${validSans.length} verified legal moves.`);
+    if (built.skippedCount > 0) {
+      noteParts.push(`Stopped cleanly after ${built.validSans.length} verified legal moves.`);
     }
 
     res.json({
-      pgn,
-      moves: validSans,
-      movesCount: validSans.length,
+      pgn: built.pgn,
+      moves: built.validSans,
+      movesCount: built.validSans.length,
       orientation: parsed?.orientation === 'black' ? 'black' : 'white',
       confidence:
         parsed?.confidence === 'high' || parsed?.confidence === 'low'
@@ -1238,8 +1199,11 @@ app.post('/api/analyze-chess-video', async (req, res) => {
     });
   } catch (error) {
     console.error('Chess video analysis error:', error);
+    const detail = error instanceof Error ? error.message : '';
     res.status(502).json({
-      error: 'Could not convert the chess video to PGN right now. Please try a shorter or clearer MP4/WebM video.',
+      error: detail
+        ? `Could not convert the chess video to PGN: ${detail.slice(0, 180)}`
+        : 'Could not convert the chess video to PGN right now. Please try a shorter or clearer MP4/WebM video.',
     });
   }
 });
@@ -1267,7 +1231,14 @@ function buildValidatedPgnFromMoves(
     const cleaned = token
       .trim()
       .replace(/^\d+\.+\s*/, '')
-      .replace(/[!?]+$/g, '');
+      .replace(/[!?]+$/g, '')
+      .replace(/0-0-0/g, 'O-O-O')
+      .replace(/0-0/g, 'O-O')
+      .replace(/♔|♚/g, 'K')
+      .replace(/♕|♛/g, 'Q')
+      .replace(/♖|♜/g, 'R')
+      .replace(/♗|♝/g, 'B')
+      .replace(/♘|♞/g, 'N');
     if (!cleaned) continue;
     try {
       const applied = chess.move(cleaned);
@@ -1313,9 +1284,13 @@ function buildValidatedPgnFromMoves(
 }
 
 function isSafeExternalHttpUrl(rawUrl: string): { ok: true; url: URL } | { ok: false; error: string } {
+  let candidate = rawUrl.trim();
+  if (candidate && !/^https?:\/\//i.test(candidate)) {
+    candidate = `https://${candidate}`;
+  }
   let parsed: URL;
   try {
-    parsed = new URL(rawUrl.trim());
+    parsed = new URL(candidate);
   } catch {
     return { ok: false, error: 'Please enter a valid video URL starting with https:// or http://.' };
   }
@@ -1338,14 +1313,44 @@ function isSafeExternalHttpUrl(rawUrl: string): { ok: true; url: URL } | { ok: f
   return { ok: true, url: parsed };
 }
 
-function isYouTubeUrl(url: URL): boolean {
+function extractYouTubeVideoId(url: URL): string | null {
   const host = url.hostname.toLowerCase().replace(/^www\./, '');
-  return (
-    host === 'youtube.com' ||
-    host === 'm.youtube.com' ||
-    host === 'youtu.be' ||
-    host === 'music.youtube.com'
-  );
+  if (host === 'youtu.be') {
+    const id = url.pathname.replace(/^\/+/, '').split('/')[0];
+    return id && /^[a-zA-Z0-9_-]{11}$/.test(id) ? id : null;
+  }
+  if (host === 'youtube.com' || host === 'm.youtube.com' || host === 'music.youtube.com') {
+    const vParam = url.searchParams.get('v');
+    if (vParam && /^[a-zA-Z0-9_-]{11}$/.test(vParam)) return vParam;
+    const pathMatch = url.pathname.match(/^\/(?:shorts|embed|live|v)\/([a-zA-Z0-9_-]{11})/);
+    if (pathMatch?.[1]) return pathMatch[1];
+  }
+  return null;
+}
+
+function isYouTubeUrl(url: URL): boolean {
+  return extractYouTubeVideoId(url) !== null;
+}
+
+function decodeJsonEscapedString(raw: string): string {
+  try {
+    return JSON.parse(`"${raw.replace(/"/g, '\\"')}"`);
+  } catch {
+    return raw.replace(/\\n/g, '\n').replace(/\\u0026/g, '&');
+  }
+}
+
+function extractYouTubeFullDescription(html: string): string {
+  const match = html.match(/"shortDescription":"((?:\\.|[^"\\])*)"/);
+  if (!match?.[1]) return '';
+  return decodeJsonEscapedString(match[1]);
+}
+
+function extractLichessGameId(url: URL): string | null {
+  const host = url.hostname.toLowerCase().replace(/^www\./, '');
+  if (host !== 'lichess.org') return null;
+  const match = url.pathname.match(/^\/([a-zA-Z0-9]{8})(?:\/|$)/);
+  return match?.[1] || null;
 }
 
 function extractEmbeddedPgnMovesFromText(text: string): string[] {
@@ -1385,11 +1390,46 @@ app.post('/api/analyze-chess-video-url', async (req, res) => {
     }
 
     const targetUrl = check.url;
-    const yt = isYouTubeUrl(targetUrl);
+    const ytVideoId = extractYouTubeVideoId(targetUrl);
+    const yt = ytVideoId !== null;
+    const canonicalUrl = yt
+      ? `https://www.youtube.com/watch?v=${ytVideoId}`
+      : targetUrl.toString();
     let sourceTitle = '';
     let pageDescription = '';
     let directVideoUrl: string | null = null;
     let previewImageUrl: string | null = null;
+
+    // Fast path for Lichess game links (works without AI key!)
+    const lichessId = extractLichessGameId(targetUrl);
+    if (lichessId) {
+      try {
+        const liRes = await fetch(`https://lichess.org/game/export/${lichessId}?evals=0&clocks=0`, {
+          headers: { Accept: 'application/x-chess-pgn' },
+          signal: AbortSignal.timeout(10000),
+        });
+        if (liRes.ok) {
+          const pgnText = (await liRes.text()).trim();
+          const moves = extractEmbeddedPgnMovesFromText(pgnText);
+          if (moves.length >= 2) {
+            const built = buildValidatedPgnFromMoves(moves, null, `Lichess Game ${lichessId}`);
+            if (built.ok) {
+              res.json({
+                pgn: built.pgn,
+                moves: built.validSans,
+                movesCount: built.validSans.length,
+                orientation: 'white',
+                confidence: 'high',
+                sourceUrl: targetUrl.toString(),
+                sourceTitle: `Lichess Game ${lichessId}`,
+                notes: 'Imported verified PGN directly from Lichess.',
+              });
+              return;
+            }
+          }
+        }
+      } catch {}
+    }
 
     // Fetch lightweight page metadata (or check if URL is a direct video stream)
     const directExt = /\.(mp4|webm|mov|m4v)(\?|$)/i.test(targetUrl.pathname);
@@ -1397,7 +1437,7 @@ app.post('/api/analyze-chess-video-url', async (req, res) => {
 
     try {
       if (directExt) {
-        const vidRes = await fetch(targetUrl.toString(), {
+        const vidRes = await fetch(canonicalUrl, {
           headers: { 'User-Agent': 'Mozilla/5.0 (compatible; ProfChessBot/1.0)' },
           signal: AbortSignal.timeout(15000),
         });
@@ -1412,11 +1452,12 @@ app.post('/api/analyze-chess-video-url', async (req, res) => {
           }
         }
       } else {
-        const pageRes = await fetch(targetUrl.toString(), {
+        const pageRes = await fetch(canonicalUrl, {
           headers: {
             'User-Agent':
               'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/124.0.0.0 Safari/537.36',
             Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+            'Accept-Language': 'en-US,en;q=0.9',
           },
           signal: AbortSignal.timeout(10000),
         });
@@ -1430,16 +1471,18 @@ app.post('/api/analyze-chess-video-url', async (req, res) => {
             };
           }
         } else if (pageRes.ok && ct.includes('text/html')) {
-          const html = (await pageRes.text()).slice(0, 200000);
+          const fullHtml = await pageRes.text();
+          const html = fullHtml.slice(0, 260000);
           const titleMatch =
             html.match(/<meta[^>]+property=["']og:title["'][^>]+content=["']([^"']+)["']/i) ||
             html.match(/<title[^>]*>([^<]+)<\/title>/i);
           if (titleMatch?.[1]) sourceTitle = titleMatch[1].trim();
 
+          const ytFullDesc = yt ? extractYouTubeFullDescription(fullHtml) : '';
           const descMatch =
             html.match(/<meta[^>]+property=["']og:description["'][^>]+content=["']([^"']+)["']/i) ||
             html.match(/<meta[^>]+name=["']description["'][^>]+content=["']([^"']+)["']/i);
-          if (descMatch?.[1]) pageDescription = descMatch[1].trim();
+          pageDescription = (ytFullDesc || descMatch?.[1] || '').trim();
 
           const ogVid = html.match(
             /<meta[^>]+property=["']og:video(?::secure_url|:url)?["'][^>]+content=["']([^"']+)["']/i
@@ -1453,9 +1496,9 @@ app.post('/api/analyze-chess-video-url', async (req, res) => {
           );
           if (ogImg?.[1]) previewImageUrl = ogImg[1];
 
-          // Fast path: if the page description/metadata already contains a valid PGN, validate immediately!
+          // Fast path: if the full YouTube description or page metadata already contains a valid PGN, validate immediately!
           const embeddedMoves = extractEmbeddedPgnMovesFromText(`${sourceTitle}\n${pageDescription}`);
-          if (embeddedMoves.length >= 6) {
+          if (embeddedMoves.length >= 4) {
             const built = buildValidatedPgnFromMoves(
               embeddedMoves,
               null,
@@ -1468,7 +1511,7 @@ app.post('/api/analyze-chess-video-url', async (req, res) => {
                 movesCount: built.validSans.length,
                 orientation: 'white',
                 confidence: 'high',
-                sourceUrl: targetUrl.toString(),
+                sourceUrl: canonicalUrl,
                 sourceTitle: sourceTitle || targetUrl.hostname,
                 notes: 'Extracted verified PGN directly from the linked video description.',
               });
@@ -1515,19 +1558,18 @@ app.post('/api/analyze-chess-video-url', async (req, res) => {
     const parts: any[] = [
       {
         text: `${VIDEO_TO_PGN_PROMPT}
-Source URL: ${targetUrl.toString()}
+Source URL: ${canonicalUrl}
 ${sourceTitle ? `Video Title: ${sourceTitle}` : ''}
-${pageDescription ? `Video Description: ${pageDescription}` : ''}
+${pageDescription ? `Video Description: ${pageDescription.slice(0, 3000)}` : ''}
 Watch/inspect the chess game from this video link and return the exact chronological legal SAN moves in JSON.`,
       },
     ];
 
     if (yt) {
-      // Gemini natively supports YouTube URLs via fileData.fileUri
+      // Gemini natively supports canonical YouTube watch URLs via fileData.fileUri (without mimeType)
       parts.push({
         fileData: {
-          fileUri: targetUrl.toString(),
-          mimeType: 'video/mp4',
+          fileUri: canonicalUrl,
         },
       });
     } else if (directVideoBuffer) {
@@ -1558,14 +1600,7 @@ Watch/inspect the chess game from this video link and return the exact chronolog
       }
     }
 
-    const response = await ai.models.generateContent({
-      model: 'gemini-3.8-flash',
-      contents: [{ role: 'user', parts }],
-      config: { temperature: 0.1 },
-    });
-
-    const rawText = (response.text || '')
-      .trim()
+    const rawText = (await generateVisionContentWithFallback(ai, parts, 0.1))
       .replace(/^```(?:json)?\s*/i, '')
       .replace(/\s*```$/, '');
 
@@ -1584,9 +1619,12 @@ Watch/inspect the chess game from this video link and return the exact chronolog
       parsed = JSON.parse(jsonMatch[0]);
     }
 
-    const rawMoves: string[] = Array.isArray(parsed?.moves)
+    let rawMoves: string[] = Array.isArray(parsed?.moves)
       ? parsed.moves.filter((m: unknown): m is string => typeof m === 'string' && m.trim().length > 0)
       : [];
+    if (rawMoves.length === 0 && typeof parsed?.pgn === 'string' && parsed.pgn.trim()) {
+      rawMoves = extractEmbeddedPgnMovesFromText(parsed.pgn);
+    }
 
     if (rawMoves.length === 0) {
       res.status(422).json({
@@ -1631,9 +1669,11 @@ Watch/inspect the chess game from this video link and return the exact chronolog
     });
   } catch (error) {
     console.error('Chess video URL analysis error:', error);
+    const detail = error instanceof Error ? error.message : '';
     res.status(502).json({
-      error:
-        'Could not process this video link right now. Make sure the link is public (e.g., YouTube or direct .mp4), or download and upload the video file directly.',
+      error: detail
+        ? `Could not process this video link: ${detail.slice(0, 180)}`
+        : 'Could not process this video link right now. Make sure the link is public (e.g., YouTube or direct .mp4), or download and upload the video file directly.',
     });
   }
 });

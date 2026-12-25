@@ -20,8 +20,8 @@ export interface VideoToPgnResponse {
 
 const SUPPORTED_VIDEO_EXTENSIONS = new Set(['mp4', 'webm', 'mov', 'm4v', 'ogg']);
 const MAX_VIDEO_SIZE_BYTES = 120 * 1024 * 1024; // 120 MB
-const MAX_KEY_FRAMES = 22;
-const SAMPLE_CANDIDATES = 36;
+const MAX_KEY_FRAMES = 14;
+const SAMPLE_CANDIDATES = 28;
 
 function computeFrameDiff(a: Uint8ClampedArray, b: Uint8ClampedArray): number {
   if (a.length !== b.length || a.length === 0) return 1;
@@ -83,10 +83,10 @@ async function extractKeyBoardFrames(
       throw new Error('The selected video appears to be empty or corrupted.');
     }
 
-    const maxDim = 640;
-    const scale = Math.min(1, maxDim / Math.max(video.videoWidth || 640, video.videoHeight || 640));
-    const width = Math.max(160, Math.round((video.videoWidth || 640) * scale));
-    const height = Math.max(160, Math.round((video.videoHeight || 360) * scale));
+    const maxDim = 512;
+    const scale = Math.min(1, maxDim / Math.max(video.videoWidth || 512, video.videoHeight || 512));
+    const width = Math.max(160, Math.round((video.videoWidth || 512) * scale));
+    const height = Math.max(160, Math.round((video.videoHeight || 288) * scale));
 
     const canvas = document.createElement('canvas');
     canvas.width = width;
@@ -148,7 +148,7 @@ async function extractKeyBoardFrames(
       // Keep first frame, last frame, and frames where the board visually changed
       const isEdge = i === 0 || i === sampleCount - 1;
       if (isEdge || diffScore >= 0.008) {
-        const dataUrl = canvas.toDataURL('image/jpeg', 0.78);
+        const dataUrl = canvas.toDataURL('image/jpeg', 0.72);
         const base64 = dataUrl.split(',')[1] || '';
         if (base64) {
           candidateFrames.push({ base64, diffScore });
@@ -255,7 +255,10 @@ export async function analyzeChessVideoUrlToPgn(
   rawUrl: string,
   onProgress?: (progress: VideoAnalysisProgress) => void
 ): Promise<VideoToPgnResponse> {
-  const trimmed = rawUrl.trim();
+  let trimmed = rawUrl.trim();
+  if (trimmed && !/^https?:\/\//i.test(trimmed)) {
+    trimmed = `https://${trimmed}`;
+  }
   let parsedUrl: URL;
   try {
     parsedUrl = new URL(trimmed);
