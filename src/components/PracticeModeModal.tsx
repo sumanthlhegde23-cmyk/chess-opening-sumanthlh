@@ -3624,7 +3624,7 @@ export const PracticeModeModal: React.FC<PracticeModeModalProps> = ({
                             Video Input and Analyse
                           </h3>
                           <p className="text-xs text-zinc-400">
-                            Upload a chess game video — AI extracts board frames, converts the game to PGN, and launches Stockfish 19 NNUE analysis automatically.
+                            Paste a YouTube / chess video link or upload a chess game video — Prof.Chess AI watches the chessboard, converts the played moves into PGN, and automatically runs full Stockfish 19 game analysis.
                           </p>
                         </div>
                       </div>

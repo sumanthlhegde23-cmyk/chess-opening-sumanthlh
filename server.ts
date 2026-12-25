@@ -18,7 +18,7 @@ const __filename =
     : path.resolve(process.cwd(), 'server.ts');
 const __dirname = path.dirname(__filename);
 
-const VISION_MODELS = ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-3.8-flash'];
+const VISION_MODELS = ['gemini-3.8-flash', 'gemini-2.5-flash', 'gemini-2.0-flash'];
 
 async function generateVisionContentWithFallback(
   ai: GoogleGenAI,
@@ -1074,23 +1074,31 @@ app.post('/api/analyze-screenshot', async (req, res) => {
   }
 });
 
-const VIDEO_TO_PGN_PROMPT = `You are a Grandmaster-grade Chess Vision specialist.
-You are given an ordered chronological sequence of frames extracted from a chess game video (from start to end).
-Analyze the board changes across the frames and reconstruct the exact sequence of legal chess moves played in Standard Algebraic Notation (SAN), starting from the standard initial chess position (unless clearly starting from a different position, in which case provide "startFen").
+const VIDEO_TO_PGN_PROMPT = `You are the built-in Grandmaster Chess Vision AI inside Prof.Chess.
+The user has provided a real chess game video (either chronological video frames or a YouTube/video link) showing pieces being played on a chessboard — NOT a text PGN file.
 
-Return ONLY valid JSON (no markdown fences, no prose outside JSON) in this exact format:
+Your job:
+1. Watch the chessboard visually from start to finish and identify the board orientation ("white" if White pieces start at the bottom, "black" if Black pieces start at the bottom).
+2. Determine if the game starts from the standard starting position (set "startFen": null) or from a mid-game position (provide the exact legal starting FEN in "startFen").
+3. Track every single piece movement visually on the 8x8 board in exact chronological order and convert the played chess game into valid moves.
+4. Provide BOTH:
+   - "moves": array of Standard Algebraic Notation (SAN) strings, e.g. ["e4", "e5", "Nf3", "Nc6", "Bb5"]
+   - "uciMoves": array of matching UCI coordinate moves (from-square + to-square), e.g. ["e2e4", "e7e5", "g1f3", "b8c6", "f1b5"]
+
+Return ONLY valid JSON (no markdown fences, no prose outside JSON):
 {
   "moves": ["e4", "e5", "Nf3", "Nc6"],
+  "uciMoves": ["e2e4", "e7e5", "g1f3", "b8c6"],
   "startFen": null,
   "orientation": "white" | "black",
   "confidence": "high" | "medium" | "low",
-  "notes": "Brief note about the detected game or any unclear frame"
+  "notes": "Short summary of the chess game visually observed in the video"
 }
 
 Rules:
-- Every move in "moves" MUST be legal Standard Algebraic Notation (SAN) in chronological order.
-- Do not invent moves that did not happen in the frames.
-- If no chessboard or moves are visible, return { "moves": [], "confidence": "low", "notes": "No readable chessboard detected in video frames." }.`;
+- Reconstruct moves strictly by watching the pieces move on the chessboard in the video.
+- Every move must be legal in chronological order from the starting position (or startFen).
+- If no chessboard or chess moves are visible in the video, return { "moves": [], "uciMoves": [], "confidence": "low", "notes": "No readable chessboard moves were visible in the video." }.`;
 
 app.post('/api/analyze-chess-video', async (req, res) => {
   try {
@@ -1158,21 +1166,24 @@ app.post('/api/analyze-chess-video', async (req, res) => {
     let rawMoves: string[] = Array.isArray(parsed?.moves)
       ? parsed.moves.filter((m: unknown): m is string => typeof m === 'string' && m.trim().length > 0)
       : [];
+    const rawUciMoves: string[] = Array.isArray(parsed?.uciMoves)
+      ? parsed.uciMoves.filter((m: unknown): m is string => typeof m === 'string' && m.trim().length >= 4)
+      : [];
     if (rawMoves.length === 0 && typeof parsed?.pgn === 'string' && parsed.pgn.trim()) {
       rawMoves = extractEmbeddedPgnMovesFromText(parsed.pgn);
     }
 
-    if (rawMoves.length === 0) {
+    if (rawMoves.length === 0 && rawUciMoves.length === 0) {
       res.status(422).json({
         error:
           typeof parsed?.notes === 'string' && parsed.notes.trim()
             ? parsed.notes.trim()
-            : 'No legal chess moves could be recognized from this video. Please upload a clearer recording.',
+            : 'No legal chess moves could be recognized from the board in this video. Please upload a clearer recording.',
       });
       return;
     }
 
-    const built = buildValidatedPgnFromMoves(rawMoves, parsed?.startFen, 'Video Input Analysis');
+    const built = buildValidatedPgnFromMoves(rawMoves, parsed?.startFen, 'Video Input Analysis', rawUciMoves);
     if (built.ok === false) {
       res.status(422).json({ error: built.error });
       return;
@@ -1211,7 +1222,8 @@ app.post('/api/analyze-chess-video', async (req, res) => {
 function buildValidatedPgnFromMoves(
   rawMoves: string[],
   startFenRaw: unknown,
-  eventTitle: string
+  eventTitle: string,
+  rawUciMoves: string[] = []
 ): { ok: true; pgn: string; validSans: string[]; skippedCount: number } | { ok: false; error: string } {
   const startFen =
     typeof startFenRaw === 'string' && startFenRaw.trim().split(/\s+/).length >= 4
@@ -1227,7 +1239,11 @@ function buildValidatedPgnFromMoves(
 
   const validSans: string[] = [];
   let skippedCount = 0;
-  for (const token of rawMoves) {
+  const maxLen = Math.max(rawMoves.length, rawUciMoves.length);
+
+  for (let i = 0; i < maxLen; i++) {
+    const token = rawMoves[i] || '';
+    const uci = (rawUciMoves[i] || '').trim().toLowerCase();
     const cleaned = token
       .trim()
       .replace(/^\d+\.+\s*/, '')
@@ -1239,16 +1255,48 @@ function buildValidatedPgnFromMoves(
       .replace(/♖|♜/g, 'R')
       .replace(/♗|♝/g, 'B')
       .replace(/♘|♞/g, 'N');
-    if (!cleaned) continue;
-    try {
-      const applied = chess.move(cleaned);
-      if (applied) {
-        validSans.push(applied.san);
-      } else {
-        skippedCount++;
-        break;
+
+    let applied = null;
+    if (cleaned) {
+      try {
+        applied = chess.move(cleaned);
+      } catch {
+        applied = null;
       }
-    } catch {
+    }
+
+    // Fallback 1: unambiguous UCI coordinate move (e.g. "e2e4", "b1d2", "e7e8q")
+    if (!applied && /^[a-h][1-8][a-h][1-8][qrbn]?$/.test(uci)) {
+      try {
+        applied = chess.move({
+          from: uci.slice(0, 2),
+          to: uci.slice(2, 4),
+          promotion: uci.length > 4 ? uci[4] : undefined,
+        });
+      } catch {
+        applied = null;
+      }
+    }
+
+    // Fallback 2: fuzzy destination match when vision omits disambiguation (e.g. "Nd2" when only one knight can legally go to d2)
+    if (!applied && cleaned) {
+      const destMatch = cleaned.match(/^([KQRBN])?[a-h]?[1-8]?x?([a-h][1-8])(?:=([QRBN]))?[+#]?$/);
+      if (destMatch) {
+        const piece = (destMatch[1] || 'P').toLowerCase();
+        const to = destMatch[2];
+        const promo = destMatch[3]?.toLowerCase();
+        const candidates = chess
+          .moves({ verbose: true })
+          .filter((m) => m.to === to && m.piece === piece && (!promo || m.promotion === promo));
+        if (candidates.length === 1) {
+          applied = chess.move(candidates[0]);
+        }
+      }
+    }
+
+    if (applied) {
+      validSans.push(applied.san);
+    } else if (cleaned || uci) {
       skippedCount++;
       break;
     }
@@ -1600,7 +1648,24 @@ Watch/inspect the chess game from this video link and return the exact chronolog
       }
     }
 
-    const rawText = (await generateVisionContentWithFallback(ai, parts, 0.1))
+    let rawText = '';
+    if (yt) {
+      // Primary: built-in AI watches the YouTube video directly via fileData.fileUri
+      try {
+        rawText = await generateVisionContentWithFallback(ai, parts, 0.1);
+      } catch {
+        // Secondary: retry with explicit video/mp4 mimeType for environments that require it
+        const partsWithMime = [
+          parts[0],
+          { fileData: { fileUri: canonicalUrl, mimeType: 'video/mp4' } },
+        ];
+        rawText = await generateVisionContentWithFallback(ai, partsWithMime, 0.1);
+      }
+    } else {
+      rawText = await generateVisionContentWithFallback(ai, parts, 0.1);
+    }
+
+    rawText = rawText
       .replace(/^```(?:json)?\s*/i, '')
       .replace(/\s*```$/, '');
 
@@ -1612,7 +1677,7 @@ Watch/inspect the chess game from this video link and return the exact chronolog
       if (!jsonMatch) {
         res.status(422).json({
           error:
-            'Could not extract a chess game from this link. Try a public YouTube chess video, a direct .mp4 link, or upload the video file directly.',
+            'Prof.Chess AI could not visually detect a chess game from this video link. Make sure the video clearly shows the chessboard.',
         });
         return;
       }
@@ -1622,16 +1687,19 @@ Watch/inspect the chess game from this video link and return the exact chronolog
     let rawMoves: string[] = Array.isArray(parsed?.moves)
       ? parsed.moves.filter((m: unknown): m is string => typeof m === 'string' && m.trim().length > 0)
       : [];
+    const rawUciMoves: string[] = Array.isArray(parsed?.uciMoves)
+      ? parsed.uciMoves.filter((m: unknown): m is string => typeof m === 'string' && m.trim().length >= 4)
+      : [];
     if (rawMoves.length === 0 && typeof parsed?.pgn === 'string' && parsed.pgn.trim()) {
       rawMoves = extractEmbeddedPgnMovesFromText(parsed.pgn);
     }
 
-    if (rawMoves.length === 0) {
+    if (rawMoves.length === 0 && rawUciMoves.length === 0) {
       res.status(422).json({
         error:
           typeof parsed?.notes === 'string' && parsed.notes.trim()
             ? parsed.notes.trim()
-            : 'No legal chess moves could be recognized from this video link. Try a clearer public YouTube video or upload the video file directly.',
+            : 'Prof.Chess AI could not recognize chess moves from this video link. Try a clearer public chess game video.',
       });
       return;
     }
@@ -1639,7 +1707,8 @@ Watch/inspect the chess game from this video link and return the exact chronolog
     const built = buildValidatedPgnFromMoves(
       rawMoves,
       parsed?.startFen,
-      sourceTitle || 'Video Link Analysis'
+      sourceTitle || 'Video Link Analysis',
+      rawUciMoves
     );
     if (built.ok === false) {
       res.status(422).json({ error: built.error });
