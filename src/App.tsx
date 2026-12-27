@@ -285,7 +285,7 @@ export default function App() {
       pendingRewardRef.current = {
         streak: result.nextStreak.currentStreak,
         totalPoints: nextProfile.totalPoints,
-        milestone: [10, 50, 100, 101].includes(result.nextStreak.currentStreak),
+        milestone: [10, 11, 26, 50, 100, 200, 300, 400, 500, 600, 700].includes(result.nextStreak.currentStreak),
       };
 
       return nextProfile;

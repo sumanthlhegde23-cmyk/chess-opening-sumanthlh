@@ -27,6 +27,7 @@ import { boardThemes, BoardTheme } from '../utils/boardThemes';
 import { PaidPlanTier } from '../utils/pricingLocks';
 import { languages } from '../data/languages';
 import { chessAudio, SOUND_SYSTEMS, SoundSystemDefinition } from '../utils/sound';
+import { StreakFlameBadge, getStreakTierVisual } from './StreakFlameBadge';
 
 export type LanguageCode = string;
 
@@ -766,11 +767,11 @@ export const Navbar: React.FC<NavbarProps> = ({
             data-testid="streak-counter"
             type="button"
             onClick={onOpenProfile}
-            title={`${currentStreak} day streak`}
+            title={`${currentStreak} day streak (${getStreakTierVisual(currentStreak).label})`}
             aria-label={`Current streak: ${currentStreak} days`}
-            className="flex items-center gap-1 rounded px-2 py-1.5 text-xs font-semibold text-teal-400 hover:bg-[#212731] transition-colors cursor-pointer"
+            className={`flex items-center gap-1 rounded px-2 py-1.5 text-xs font-semibold tabular-nums hover:bg-[#212731] transition-colors cursor-pointer ${getStreakTierVisual(currentStreak).textColorClass}`}
           >
-            <Flame className="h-3.5 w-3.5 fill-current" />
+            <StreakFlameBadge streak={currentStreak} size="sm" />
             <span id="streak-counter-value-nav" data-testid="streak-counter-value">{currentStreak}</span>
           </button>
 

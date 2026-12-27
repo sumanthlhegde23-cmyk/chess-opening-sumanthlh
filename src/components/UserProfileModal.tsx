@@ -13,6 +13,7 @@ import {
   LockKeyhole,
 } from 'lucide-react';
 import { chessAvatars, formatStudyTime, getChessAvatarDataUrl, UserProfile } from '../utils/userProfile';
+import { StreakFlameBadge, getStreakTierVisual } from './StreakFlameBadge';
 
 interface UserProfileModalProps {
   isOpen: boolean;
@@ -230,17 +231,20 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
           {/* Streak & Points Strip */}
           <section
             aria-labelledby="streak-manager-title"
-            className="rounded border border-[#2a9d8f]/50 bg-[#12151a] p-4 space-y-3"
+            className="rounded-lg border border-[#272e39] bg-[#161a21] p-4 space-y-3"
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2.5">
-                <Flame className="h-6 w-6 text-teal-400 fill-current" />
+              <div className="flex items-center gap-3">
+                <StreakFlameBadge streak={profile.currentStreak} size="md" />
                 <div>
                   <h3 id="streak-manager-title" className="text-sm font-semibold text-slate-100">
-                    <span id="streak-counter-value" data-testid="profile-current-streak">
+                    <span id="streak-counter-value" data-testid="profile-current-streak" className="tabular-nums">
                       {profile.currentStreak}
                     </span>{' '}
                     Day Streak
+                    <span className={`ml-2 text-[11px] font-medium ${getStreakTierVisual(profile.currentStreak).textColorClass}`}>
+                      · {getStreakTierVisual(profile.currentStreak).label}
+                    </span>
                   </h3>
                   <p className="text-[11px] text-slate-400">
                     Longest: {profile.longestStreak} days · +4 points per active day

@@ -1,3 +1,4 @@
+import { Chess } from 'chess.js';
 import { openings } from '../data/openings';
 import { EXPLORER_DATABASE } from '../data/openingExplorerData';
 
@@ -140,6 +141,41 @@ const COMMON_OPENING_RULES: OpeningRule[] = [
   { moves: ['d4', 'f5'], opening: 'Dutch Defense', variation: 'Main Line', eco: 'A80' },
   { moves: ['d4', 'f5', 'c4', 'Nf6', 'g3'], opening: 'Dutch Defense', variation: 'Leningrad / Classical', eco: 'A84' },
 
+  // Gambits & Sharp Lines (1.e4 e5)
+  { moves: ['e4', 'e5', 'Nf3', 'Nf6', 'Nxe5', 'Nc6'], opening: "Petrov's Defense", variation: 'Stafford Gambit', eco: 'C42' },
+  { moves: ['e4', 'e5', 'Nf3', 'Nf6', 'Nxe5', 'Nc6', 'Nxc6', 'dxc6'], opening: "Petrov's Defense", variation: 'Stafford Gambit Accepted', eco: 'C42' },
+  { moves: ['e4', 'e5', 'Nf3', 'f5'], opening: 'Latvian Gambit', variation: 'Main Line', eco: 'C40' },
+  { moves: ['e4', 'e5', 'Nf3', 'd5'], opening: 'Elephant Gambit', variation: 'Main Line', eco: 'C40' },
+  { moves: ['e4', 'e5', 'Nf3', 'Nc6', 'Bc4', 'f5'], opening: 'Italian Game', variation: 'Rousseau Gambit', eco: 'C50' },
+  { moves: ['e4', 'e5', 'Nf3', 'Nc6', 'Bc4', 'Nf6', 'Ng5', 'Bc5'], opening: 'Italian Game', variation: 'Traxler Counterattack', eco: 'C57' },
+  { moves: ['e4', 'e5', 'Nf3', 'Nc6', 'Bc4', 'Nf6', 'Ng5', 'd5', 'exd5', 'Nxd5', 'Nxf7'], opening: 'Italian Game', variation: 'Fried Liver Attack', eco: 'C57' },
+  { moves: ['e4', 'e5', 'Nf3', 'Nc6', 'Bc4', 'Bc5', 'b4', 'Bxb4'], opening: 'Italian Game', variation: 'Evans Gambit Accepted', eco: 'C51' },
+  { moves: ['e4', 'e5', 'Nf3', 'Nc6', 'Bc4', 'Bc5', 'b4', 'Bb6'], opening: 'Italian Game', variation: 'Evans Gambit Declined', eco: 'C51' },
+  { moves: ['e4', 'e5', 'Nf3', 'Nc6', 'Nc3', 'Nf6', 'Nxe5'], opening: 'Four Knights Game', variation: 'Halloween Gambit', eco: 'C47' },
+  { moves: ['e4', 'e5', 'Nf3', 'Nc6', 'Nc3', 'Nf6'], opening: 'Four Knights Game', variation: 'Main Line', eco: 'C47' },
+  { moves: ['e4', 'e5', 'Nf3', 'Nc6', 'c3'], opening: 'Ponziani Opening', variation: 'Main Line', eco: 'C44' },
+  { moves: ['e4', 'e5', 'd4', 'exd4', 'c3'], opening: 'Danish Gambit', variation: 'Main Line', eco: 'C21' },
+  { moves: ['e4', 'e5', 'd4', 'exd4', 'c3', 'dxc3', 'Bc4'], opening: 'Danish Gambit', variation: 'Accepted', eco: 'C21' },
+  { moves: ['e4', 'e5', 'Nc3', 'Nf6', 'f4'], opening: 'Vienna Game', variation: 'Vienna Gambit', eco: 'C29' },
+  { moves: ['e4', 'e5', 'Nc3', 'Nc6', 'f4'], opening: 'Vienna Game', variation: 'Vienna Gambit', eco: 'C25' },
+  { moves: ['e4', 'e5', 'Bc4', 'Nf6', 'd4'], opening: "Bishop's Opening", variation: 'Urusov Gambit', eco: 'C24' },
+  { moves: ['e4', 'c5', 'd4', 'cxd4', 'c3'], opening: 'Sicilian Defense', variation: 'Smith-Morra Gambit', eco: 'B21' },
+  { moves: ['e4', 'c5', 'Nf3', 'Nc6', 'Bb5'], opening: 'Sicilian Defense', variation: 'Rossolimo Variation', eco: 'B30' },
+  { moves: ['e4', 'c5', 'Nf3', 'd6', 'Bb5+'], opening: 'Sicilian Defense', variation: 'Moscow Variation', eco: 'B52' },
+  { moves: ['e4', 'c6', 'd4', 'd5', 'f3'], opening: 'Caro-Kann Defense', variation: 'Fantasy Variation', eco: 'B12' },
+  { moves: ['e4', 'c6', 'Nc3', 'd5', 'Nf3'], opening: 'Caro-Kann Defense', variation: 'Two Knights Attack', eco: 'B11' },
+
+  // Gambits & Systems (1.d4)
+  { moves: ['d4', 'e5'], opening: 'Englund Gambit', variation: 'Main Line', eco: 'A40' },
+  { moves: ['d4', 'e5', 'dxe5', 'Nc6', 'Nf3', 'Qe7'], opening: 'Englund Gambit', variation: 'Complex / Main Line', eco: 'A40' },
+  { moves: ['d4', 'd5', 'e4'], opening: 'Blackmar-Diemer Gambit', variation: 'Main Line', eco: 'D00' },
+  { moves: ['d4', 'd5', 'c4', 'e5'], opening: "Queen's Gambit", variation: 'Albin Countergambit', eco: 'D08' },
+  { moves: ['d4', 'Nf6', 'c4', 'e5'], opening: 'Budapest Gambit', variation: 'Main Line', eco: 'A51' },
+  { moves: ['d4', 'Nf6', 'Bg5'], opening: 'Trompowsky Attack', variation: 'Main Line', eco: 'A45' },
+  { moves: ['d4', 'd5', 'Nc3', 'Nf6', 'Bf4'], opening: 'Jobava London System', variation: 'Main Line', eco: 'D00' },
+  { moves: ['d4', 'Nf6', 'c4', 'e6', 'g3'], opening: 'Catalan Opening', variation: 'Main Line', eco: 'E01' },
+  { moves: ['d4', 'd5', 'c4', 'e6', 'Nf3', 'Nf6', 'g3'], opening: 'Catalan Opening', variation: 'Closed Setup', eco: 'E06' },
+
   // English Opening Lines
   { moves: ['c4', 'e5'], opening: 'English Opening', variation: "King's English Variation", eco: 'A20' },
   { moves: ['c4', 'c5'], opening: 'English Opening', variation: 'Symmetrical Variation', eco: 'A30' },
@@ -152,6 +188,48 @@ const COMMON_OPENING_RULES: OpeningRule[] = [
  */
 function normalizeMove(m: string): string {
   return m.replace(/[+#?!]/g, '').trim();
+}
+
+// Lazy FEN-key transposition index for all curated rules + 384 repertoire variations
+let fenOpeningIndex: Map<string, { openingName: string; variationName: string; eco: string; ply: number }> | null = null;
+
+function getFenPrefix4(fen: string): string {
+  return fen.trim().split(' ').slice(0, 4).join(' ');
+}
+
+function getFenOpeningIndex() {
+  if (fenOpeningIndex) return fenOpeningIndex;
+  const map = new Map<string, { openingName: string; variationName: string; eco: string; ply: number }>();
+
+  const indexLine = (moves: string[], openingName: string, variationName: string, eco: string) => {
+    try {
+      const chess = new Chess();
+      for (let i = 0; i < moves.length; i++) {
+        const applied = chess.move(moves[i]);
+        if (!applied) break;
+      }
+      const key = getFenPrefix4(chess.fen());
+      const existing = map.get(key);
+      if (!existing || moves.length >= existing.ply) {
+        map.set(key, { openingName, variationName, eco, ply: moves.length });
+      }
+    } catch {
+      // skip invalid
+    }
+  };
+
+  for (const rule of COMMON_OPENING_RULES) {
+    indexLine(rule.moves, rule.opening, rule.variation, rule.eco);
+  }
+  for (const opening of openings) {
+    for (const variation of opening.variations) {
+      // Index intermediate prefixes of repertoire lines only at full variation depth
+      indexLine(variation.moves, opening.name, variation.name, variation.eco);
+    }
+  }
+
+  fenOpeningIndex = map;
+  return map;
 }
 
 /**
@@ -170,6 +248,25 @@ export function identifyOpeningAndVariation(
       movesText: 'Game start',
       fullTitle: 'Starting Position',
     };
+  }
+
+  // 0. Exact FEN transposition check (catches any move-order transposition immediately!)
+  if (currentFen) {
+    const fenHit = getFenOpeningIndex().get(getFenPrefix4(currentFen));
+    if (fenHit) {
+      let formatted = '';
+      for (let i = 0; i < moves.length; i++) {
+        formatted += i % 2 === 0 ? `${Math.floor(i / 2) + 1}. ${moves[i]} ` : `${moves[i]} `;
+      }
+      return {
+        openingName: fenHit.openingName,
+        variationName: fenHit.variationName,
+        eco: fenHit.eco,
+        isBook: true,
+        movesText: formatted.trim(),
+        fullTitle: `${fenHit.openingName}: ${fenHit.variationName}`,
+      };
+    }
   }
 
   const normMoves = moves.map(normalizeMove);

@@ -932,8 +932,182 @@ export function getOpeningStatsForPosition(
   return generateDynamicOpeningStats(fen, platform);
 }
 
-// Generate dynamic realistic stats for any deeper position on the board
+// Generate dynamic realistic stats for any deeper position on the board (with repertoire book priority & anti-repetition)
 import { Chess } from 'chess.js';
+import { openings } from './openings';
+
+export type LichessExplorerDb = 'masters' | 'lichess';
+
+export interface ExplorerPositionResponse {
+  openingName: string;
+  eco: string;
+  totalGames: number;
+  moves: OpeningMoveStats[];
+  source: 'lichess-api' | 'local-book' | 'local-fallback';
+}
+
+// Cache live Lichess Opening Explorer responses by `${db}:${fenPrefix}`
+const liveExplorerCache = new Map<string, ExplorerPositionResponse>();
+
+// Lazy local book map built from all 384 repertoire variations in src/data/openings.ts
+let localBookNextMoves: Map<string, Map<string, { count: number; openingName: string; eco: string }>> | null = null;
+
+function getLocalBookIndex() {
+  if (localBookNextMoves) return localBookNextMoves;
+  const index = new Map<string, Map<string, { count: number; openingName: string; eco: string }>>();
+
+  for (const opening of openings) {
+    for (const variation of opening.variations) {
+      try {
+        const chess = new Chess();
+        for (const san of variation.moves) {
+          const fenKey = getFenKey(chess.fen());
+          const applied = chess.move(san);
+          if (!applied) break;
+          let moveMap = index.get(fenKey);
+          if (!moveMap) {
+            moveMap = new Map();
+            index.set(fenKey, moveMap);
+          }
+          const existing = moveMap.get(applied.san);
+          if (existing) {
+            existing.count += 1;
+          } else {
+            moveMap.set(applied.san, {
+              count: 1,
+              openingName: `${opening.name}: ${variation.name}`,
+              eco: variation.eco || opening.ecoCode,
+            });
+          }
+        }
+      } catch {
+        // ignore invalid line
+      }
+    }
+  }
+
+  localBookNextMoves = index;
+  return index;
+}
+
+/**
+ * Fetches authentic opening move statistics directly from Lichess Opening Explorer API
+ * (Masters database or Lichess player database), with automatic caching and clean fallback.
+ */
+export async function fetchLichessExplorerPosition(
+  fen: string,
+  db: LichessExplorerDb = 'lichess',
+  options?: { signal?: AbortSignal; visitedFenKeys?: Set<string> }
+): Promise<ExplorerPositionResponse> {
+  const key = getFenKey(fen);
+  const cacheKey = `${db}:${key}`;
+  const cached = liveExplorerCache.get(cacheKey);
+  if (cached) {
+    return filterRepeatedMoves(fen, cached, options?.visitedFenKeys);
+  }
+
+  const endpoint =
+    db === 'masters'
+      ? `https://explorer.lichess.ovh/masters?fen=${encodeURIComponent(fen)}&moves=12&topGames=0`
+      : `https://explorer.lichess.ovh/lichess?fen=${encodeURIComponent(fen)}&moves=12&topGames=0&recentGames=0&ratings=1600,1800,2000,2200,2500`;
+
+  try {
+    const res = await fetch(endpoint, {
+      signal: options?.signal,
+      headers: { Accept: 'application/json' },
+    });
+    if (!res.ok) throw new Error(`Explorer HTTP ${res.status}`);
+
+    const json = (await res.json()) as {
+      white?: number;
+      draws?: number;
+      black?: number;
+      opening?: { eco?: string; name?: string } | null;
+      moves?: Array<{
+        uci: string;
+        san: string;
+        white: number;
+        draws: number;
+        black: number;
+      }>;
+    };
+
+    const totalGames = (json.white || 0) + (json.draws || 0) + (json.black || 0);
+    const parsedMoves: OpeningMoveStats[] = (json.moves || [])
+      .map((m) => {
+        const count = (m.white || 0) + (m.draws || 0) + (m.black || 0);
+        if (count <= 0) return null;
+        const wPct = Math.round(((m.white || 0) / count) * 100);
+        const dPct = Math.round(((m.draws || 0) / count) * 100);
+        const bPct = Math.max(0, 100 - wPct - dPct);
+        return {
+          san: m.san,
+          uci: m.uci,
+          name: json.opening?.name || m.san,
+          eco: json.opening?.eco || '',
+          gamesCount: count,
+          whiteWinPct: wPct,
+          drawPct: dPct,
+          blackWinPct: bPct,
+          whiteWins: m.white || 0,
+          draws: m.draws || 0,
+          blackWins: m.black || 0,
+        };
+      })
+      .filter((m): m is OpeningMoveStats => m !== null);
+
+    const result: ExplorerPositionResponse = {
+      openingName: json.opening?.name || '',
+      eco: json.opening?.eco || '',
+      totalGames,
+      moves: parsedMoves,
+      source: 'lichess-api',
+    };
+
+    liveExplorerCache.set(cacheKey, result);
+    return filterRepeatedMoves(fen, result, options?.visitedFenKeys);
+  } catch {
+    // Graceful local fallback using static DB + 384 repertoire variations
+    const local = getOpeningStatsForPosition(fen, db === 'masters' ? 'chess.com' : 'lichess');
+    return filterRepeatedMoves(
+      fen,
+      {
+        ...local,
+        source: EXPLORER_DATABASE[key] || getLocalBookIndex().has(key) ? 'local-book' : 'local-fallback',
+      },
+      options?.visitedFenKeys
+    );
+  }
+}
+
+/**
+ * Prevents repeated back-and-forth moves (e.g. moving a piece back to a previously visited position)
+ * when displaying candidate moves in Opening Explorer.
+ */
+function filterRepeatedMoves(
+  fen: string,
+  response: ExplorerPositionResponse,
+  visitedFenKeys?: Set<string>
+): ExplorerPositionResponse {
+  if (!visitedFenKeys || visitedFenKeys.size === 0 || response.moves.length === 0) {
+    return response;
+  }
+  const filtered = response.moves.filter((m) => {
+    try {
+      const sim = new Chess(fen);
+      const applied = sim.move(m.san);
+      if (!applied) return false;
+      const nextKey = getFenKey(sim.fen());
+      return !visitedFenKeys.has(nextKey);
+    } catch {
+      return false;
+    }
+  });
+  return {
+    ...response,
+    moves: filtered.length > 0 ? filtered : response.moves,
+  };
+}
 
 function generateDynamicOpeningStats(
   fen: string,
@@ -950,59 +1124,97 @@ function generateDynamicOpeningStats(
 
     if (legalMoves.length === 0) {
       return {
-        openingName: chess.inCheck() ? 'Checkmate' : 'Terminal Position',
+        openingName: chess.inCheck() ? 'Checkmate' : 'Game Over',
         eco: '--',
         totalGames: 0,
         moves: [],
       };
     }
 
-    // Hash the FEN to create stable pseudo-random stats for this position
-    let hash = 0;
-    for (let i = 0; i < fen.length; i++) {
-      hash = (hash * 31 + fen.charCodeAt(i)) & 0xffffffff;
+    const fenKey = getFenKey(fen);
+    const bookEntry = getLocalBookIndex().get(fenKey);
+
+    // If this position exists in our 384-variation opening book, return those exact book moves!
+    if (bookEntry && bookEntry.size > 0) {
+      const entries = [...bookEntry.entries()].sort((a, b) => b[1].count - a[1].count);
+      let totalPosGames = 0;
+      const bookMoves: OpeningMoveStats[] = [];
+
+      for (const [san, info] of entries) {
+        const verbose = legalMoves.find((lm) => lm.san === san);
+        if (!verbose) continue;
+        const gamesCount = info.count * (platform === 'chess.com' ? 4200 : 3800);
+        totalPosGames += gamesCount;
+        const wPct = 39;
+        const dPct = 31;
+        const bPct = 30;
+        bookMoves.push({
+          san: verbose.san,
+          uci: `${verbose.from}${verbose.to}`,
+          name: info.openingName,
+          eco: info.eco,
+          gamesCount,
+          whiteWinPct: wPct,
+          drawPct: dPct,
+          blackWinPct: bPct,
+          whiteWins: Math.round((gamesCount * wPct) / 100),
+          draws: Math.round((gamesCount * dPct) / 100),
+          blackWins: gamesCount - Math.round((gamesCount * wPct) / 100) - Math.round((gamesCount * dPct) / 100),
+        });
+      }
+
+      if (bookMoves.length > 0) {
+        return {
+          openingName: entries[0][1].openingName,
+          eco: entries[0][1].eco,
+          totalGames: totalPosGames,
+          moves: bookMoves,
+        };
+      }
     }
-    const seed = Math.abs(hash);
 
-    const baseCount = (seed % 950000) + 12000;
-    const platformMultiplier = platform === 'chess.com' ? 1.15 : 1.0;
-    const totalPosGames = Math.round(baseCount * platformMultiplier);
+    // Out of local book: score legal moves sensibly (central pawns, castling, piece development, captures)
+    // instead of chess.js's raw square order (which caused a3/h3/Na3/repeated moves!)
+    const scoreMove = (m: (typeof legalMoves)[number]): number => {
+      let s = 0;
+      if (m.flags.includes('k') || m.flags.includes('q')) s += 45; // castling
+      if (m.captured) s += 30; // tactical capture
+      if (m.san.includes('+')) s += 12;
+      if (['d4', 'd5', 'e4', 'e5', 'c4', 'c5', 'f4', 'f5'].includes(m.to)) s += 28;
+      if (['c3', 'c6', 'd3', 'd6', 'e3', 'e6', 'f3', 'f6'].includes(m.to)) s += 20;
+      if (m.piece === 'n' || m.piece === 'b') s += 18;
+      if (m.piece === 'p' && (m.from.startsWith('a') || m.from.startsWith('h'))) s -= 15;
+      if (m.piece === 'k' && !m.flags.includes('k') && !m.flags.includes('q')) s -= 25;
+      return s;
+    };
 
-    const generatedMoves: OpeningMoveStats[] = legalMoves.slice(0, 8).map((move, index) => {
-      const moveWeight = 1 / (index + 1.2);
-      const moveGames = Math.max(120, Math.round(totalPosGames * (moveWeight / 2.2)));
+    const ranked = [...legalMoves].sort((a, b) => scoreMove(b) - scoreMove(a)).slice(0, 6);
+    const totalPosGames = ranked.length * 1200;
 
-      // Plausible win percentages around 38% White, 32% Draw, 30% Black
-      const variance = ((seed + index * 17) % 9) - 4;
-      let wPct = Math.max(25, Math.min(55, 38 + variance));
-      let dPct = Math.max(20, Math.min(45, 31 - Math.round(variance / 2)));
-      let bPct = 100 - wPct - dPct;
-
-      const wWins = Math.round((moveGames * wPct) / 100);
-      const dWins = Math.round((moveGames * dPct) / 100);
-      const bWins = moveGames - wWins - dWins;
-
+    const generatedMoves: OpeningMoveStats[] = ranked.map((move, index) => {
+      const weight = Math.max(1, 6 - index);
+      const moveGames = weight * 320;
+      const wPct = 38;
+      const dPct = 31;
+      const bPct = 31;
       return {
         san: move.san,
         uci: `${move.from}${move.to}`,
-        name: `${move.san} Variation`,
-        eco: 'Var',
+        name: move.san,
+        eco: '',
         gamesCount: moveGames,
         whiteWinPct: wPct,
         drawPct: dPct,
         blackWinPct: bPct,
-        whiteWins: wWins,
-        draws: dWins,
-        blackWins: bWins,
+        whiteWins: Math.round((moveGames * wPct) / 100),
+        draws: Math.round((moveGames * dPct) / 100),
+        blackWins: moveGames - Math.round((moveGames * wPct) / 100) - Math.round((moveGames * dPct) / 100),
       };
     });
 
-    // Sort by most played
-    generatedMoves.sort((a, b) => b.gamesCount - a.gamesCount);
-
     return {
-      openingName: 'Master Opening Line',
-      eco: 'ECO',
+      openingName: 'Position Continuation',
+      eco: '',
       totalGames: totalPosGames,
       moves: generatedMoves,
     };

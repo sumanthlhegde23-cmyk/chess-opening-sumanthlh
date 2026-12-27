@@ -90,6 +90,10 @@ import {
 import {
   PlatformType,
   getOpeningStatsForPosition,
+  fetchLichessExplorerPosition,
+  getFenKey,
+  ExplorerPositionResponse,
+  LichessExplorerDb,
 } from '../data/openingExplorerData';
 import {
   identifyOpeningAndVariation,
@@ -1902,87 +1906,96 @@ export const PracticeModeModal: React.FC<PracticeModeModalProps> = ({
   };
 
   // ----------------------------------------------------
-  // OPENING EXPLORER HANDLERS
+  // OPENING EXPLORER HANDLERS (Lichess-style live explorer)
   // ----------------------------------------------------
+  const [explorerDb, setExplorerDb] = useState<LichessExplorerDb>('lichess');
+  const [liveExplorerData, setLiveExplorerData] = useState<ExplorerPositionResponse | null>(null);
+  const [isExplorerLoading, setIsExplorerLoading] = useState<boolean>(false);
+
+  const visitedExplorerFenKeys = useMemo(() => {
+    const set = new Set<string>();
+    for (let i = 0; i < explorerFenHistory.length - 1; i++) {
+      set.add(getFenKey(explorerFenHistory[i]));
+    }
+    return set;
+  }, [explorerFenHistory]);
+
+  // Fetch live Lichess Opening Explorer stats (Masters or Lichess DB) on every move
+  useEffect(() => {
+    if (activeTab !== 'explorer') return;
+    const controller = new AbortController();
+    setIsExplorerLoading(true);
+
+    fetchLichessExplorerPosition(boardFen, explorerDb, {
+      signal: controller.signal,
+      visitedFenKeys: visitedExplorerFenKeys,
+    })
+      .then((res) => {
+        if (!controller.signal.aborted) {
+          setLiveExplorerData(res);
+          setIsExplorerLoading(false);
+        }
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) {
+          setIsExplorerLoading(false);
+        }
+      });
+
+    return () => controller.abort();
+  }, [activeTab, boardFen, explorerDb, visitedExplorerFenKeys]);
+
   const openingStats = useMemo(() => {
     if (activeTab !== 'explorer') return null;
-    return getOpeningStatsForPosition(boardFen, explorerPlatform);
-  }, [activeTab, boardFen, explorerPlatform]);
+    if (liveExplorerData) return liveExplorerData;
+    return getOpeningStatsForPosition(boardFen, explorerDb === 'masters' ? 'chess.com' : 'lichess');
+  }, [activeTab, boardFen, explorerDb, liveExplorerData]);
 
-  // Dynamically identify the Opening, Variation, and ECO based on move history and board position
+  // Dynamically identify the Opening, Variation, and ECO based on live Lichess DB + FEN transposition book
   const identifiedOpening = useMemo<IdentifiedOpening>(() => {
-    return identifyOpeningAndVariation(explorerMoveHistory, boardFen);
-  }, [explorerMoveHistory, boardFen]);
+    const localId = identifyOpeningAndVariation(explorerMoveHistory, boardFen);
+    if (liveExplorerData?.openingName) {
+      const parts = liveExplorerData.openingName.split(':');
+      const openingName = parts[0].trim();
+      const variationName = parts.slice(1).join(':').trim() || localId.variationName;
+      return {
+        ...localId,
+        openingName,
+        variationName,
+        eco: liveExplorerData.eco || localId.eco,
+        isBook: true,
+        fullTitle: liveExplorerData.openingName,
+      };
+    }
+    return localId;
+  }, [explorerMoveHistory, boardFen, liveExplorerData]);
 
-  // Augment candidate moves with their resulting opening variation, ECO, and popularity statistics
+  // Candidate moves for Lichess-style Opening Explorer table (no arrows, no strength badges)
   const candidateMovesWithDetails = useMemo(() => {
     if (!openingStats?.moves || openingStats.moves.length === 0) return [];
     const totalCandidateGames = openingStats.moves.reduce((sum, m) => sum + m.gamesCount, 0);
-    const maxGames = openingStats.moves[0]?.gamesCount || 1;
 
-    return openingStats.moves.map((move, index) => {
-      const nextIdentified = identifyOpeningAndVariation(
-        [...explorerMoveHistory, move.san]
-      );
+    return openingStats.moves.map((move) => {
       const popularityPct =
         totalCandidateGames > 0
-          ? Math.round((move.gamesCount / totalCandidateGames) * 1000) / 10
+          ? Math.round((move.gamesCount / totalCandidateGames) * 100)
           : 0;
-      const relativePopularity = Math.round((move.gamesCount / maxGames) * 100);
 
       return {
         ...move,
-        rank: index + 1,
-        isMostPopular: index === 0,
         popularityPct,
-        relativePopularity,
-        nextOpeningName: nextIdentified.openingName,
-        nextVariationName: nextIdentified.variationName,
-        nextEco: nextIdentified.eco,
       };
     });
-  }, [openingStats, explorerMoveHistory]);
+  }, [openingStats]);
 
-  // The #1 most popular move played from this position
-  const mostPopularMove = useMemo(() => {
-    if (!candidateMovesWithDetails || candidateMovesWithDetails.length === 0) return null;
-    return candidateMovesWithDetails[0];
-  }, [candidateMovesWithDetails]);
-
-  // Dynamic board coordinates and square mapping for the most popular move
-  const popularMoveCoords = useMemo(() => {
-    if (activeTab !== 'explorer' || !mostPopularMove) return null;
-    try {
-      const chess = new Chess(boardFen);
-      const m = chess.move(mostPopularMove.san);
-      if (!m) return null;
-      const fromSquare = m.from as Square;
-      const toSquare = m.to as Square;
-
-      const getColRow = (sq: string) => {
-        const fileCode = sq.charCodeAt(0) - 97; // 0..7 for a..h
-        const rankNum = parseInt(sq[1], 10); // 1..8
-        const col = isFlipped ? 7 - fileCode : fileCode;
-        const row = isFlipped ? rankNum - 1 : 8 - rankNum;
-        return { col, row };
-      };
-
-      const fromCoord = getColRow(fromSquare);
-      const toCoord = getColRow(toSquare);
-
-      return {
-        fromSquare,
-        toSquare,
-        san: mostPopularMove.san,
-        fromX: (fromCoord.col + 0.5) * 12.5,
-        fromY: (fromCoord.row + 0.5) * 12.5,
-        toX: (toCoord.col + 0.5) * 12.5,
-        toY: (toCoord.row + 0.5) * 12.5,
-      };
-    } catch {
-      return null;
-    }
-  }, [activeTab, mostPopularMove, boardFen, isFlipped]);
+  const handleExplorerJumpToPly = (plyIndex: number) => {
+    if (plyIndex < 0 || plyIndex >= explorerFenHistory.length) return;
+    setExplorerFenHistory(explorerFenHistory.slice(0, plyIndex + 1));
+    setExplorerMoveHistory(explorerMoveHistory.slice(0, plyIndex));
+    setBoardFen(explorerFenHistory[plyIndex]);
+    setSelectedSquare(null);
+    chessAudio.playMove();
+  };
 
   // Dynamic board coordinates and arrow mapping for Stockfish suggested move in Analysis Mode
   const suggestedMoveCoords = useMemo(() => {
@@ -2955,15 +2968,8 @@ export const PracticeModeModal: React.FC<PracticeModeModalProps> = ({
                       isAnalysisMode &&
                       engineAnalysis?.bestMoveTo === square;
 
-                    const isPopularFrom =
-                      activeTab === 'explorer' &&
-                      showPopularMoveOnBoard &&
-                      popularMoveCoords?.fromSquare === square;
-
-                    const isPopularTo =
-                      activeTab === 'explorer' &&
-                      showPopularMoveOnBoard &&
-                      popularMoveCoords?.toSquare === square;
+                    const isPopularFrom = false;
+                    const isPopularTo = false;
                     const isEngineMoveFrom =
                       activeTab === 'play_engine' && lastEngineMove?.from === square;
                     const isEngineMoveTo =
@@ -3052,15 +3058,6 @@ export const PracticeModeModal: React.FC<PracticeModeModalProps> = ({
                           </div>
                         )}
 
-                        {/* Destination Indicator Badge for Most Popular Move in Explorer */}
-                        {isPopularTo && !isSelected && !isLegalDest && (
-                          <div className="absolute top-0.5 right-0.5 z-20 pointer-events-none">
-                            <span className="px-1 py-0.5 rounded text-[8px] font-mono font-bold bg-emerald-600 text-white shadow-sm flex items-center gap-0.5">
-                              ★ {popularMoveCoords?.san}
-                            </span>
-                          </div>
-                        )}
-
                         {/* Coordinate labels */}
                         {c === (isFlipped ? 7 : 0) && (
                           <span
@@ -3089,38 +3086,6 @@ export const PracticeModeModal: React.FC<PracticeModeModalProps> = ({
                   })
                 )}
               </div>
-
-              {/* Visual Directional Arrow for Most Popular Move in Opening Explorer */}
-              {activeTab === 'explorer' && showPopularMoveOnBoard && popularMoveCoords && (
-                <svg
-                  className="absolute inset-0 w-full h-full pointer-events-none z-20"
-                  viewBox="0 0 100 100"
-                >
-                  <defs>
-                    <marker
-                      id="popular-move-arrowhead"
-                      markerWidth="6"
-                      markerHeight="6"
-                      refX="4.5"
-                      refY="3"
-                      orient="auto"
-                    >
-                      <path d="M 0 0.8 L 5.5 3 L 0 5.2 z" fill="#10b981" />
-                    </marker>
-                  </defs>
-                  <line
-                    x1={`${popularMoveCoords.fromX}`}
-                    y1={`${popularMoveCoords.fromY}`}
-                    x2={`${popularMoveCoords.toX}`}
-                    y2={`${popularMoveCoords.toY}`}
-                    stroke="#10b981"
-                    strokeWidth="2.4"
-                    strokeOpacity="0.85"
-                    strokeLinecap="round"
-                    markerEnd="url(#popular-move-arrowhead)"
-                  />
-                </svg>
-              )}
 
               {/* Visual Directional Arrow for Stockfish Suggested Move in Board Editor Analysis Mode */}
               {activeTab === 'editor' && isAnalysisMode && suggestedMoveCoords && (
@@ -3363,29 +3328,6 @@ export const PracticeModeModal: React.FC<PracticeModeModalProps> = ({
                       <span>Moves Count:</span>
                       <span>{explorerMoveHistory.length} ply ({Math.ceil(explorerMoveHistory.length / 2)} moves)</span>
                     </div>
-
-                    {mostPopularMove && (
-                      <div className="pt-2 border-t border-zinc-800/80 space-y-1">
-                        <div className="flex items-center justify-between gap-1">
-                          <span className="text-zinc-400 flex items-center gap-1 font-semibold">
-                            <Flame className="w-3.5 h-3.5 text-amber-400" />
-                            <span>Popular Move:</span>
-                          </span>
-                          <button
-                            type="button"
-                            onClick={() => handleExplorerMoveSelect(mostPopularMove.san)}
-                            className="px-2 py-0.5 rounded bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 font-bold font-mono border border-amber-500/40 flex items-center gap-1 transition-colors cursor-pointer"
-                            title={`Click to play popular move ${mostPopularMove.san}`}
-                          >
-                            <span>{mostPopularMove.san}</span>
-                            <span className="text-[10px] text-amber-400/80">({mostPopularMove.popularityPct}%)</span>
-                          </button>
-                        </div>
-                        <div className="text-[10px] text-zinc-400 text-right">
-                          {mostPopularMove.gamesCount.toLocaleString()} games played
-                        </div>
-                      </div>
-                    )}
                   </div>
                 )}
               </div>
@@ -4460,86 +4402,54 @@ export const PracticeModeModal: React.FC<PracticeModeModalProps> = ({
               </div>
             )}
 
-            {/* OPTION 2: OPENING EXPLORER (CHESS.COM & LICHESS) */}
+            {/* OPTION 2: OPENING EXPLORER (LICHESS STYLE — CLEAN, NO ARROWS OR MOVE STRENGTH) */}
             {activeTab === 'explorer' && (
-              <div id="content-opening-explorer" className="space-y-4 animate-fadeIn">
-                {/* Platform Selector Buttons */}
-                <div className="flex flex-col sm:flex-row items-center justify-between gap-3 p-3.5 rounded-xl bg-[#161822] border border-zinc-800">
-                  <div>
-                    <span className="text-xs font-bold text-zinc-200 flex items-center gap-1.5">
-                      <Globe className="w-4 h-4 text-emerald-400" />
-                      Opening Explorer Database
-                    </span>
-                    <p className="text-[11px] text-zinc-400 mt-0.5">
-                      Make moves on the board or select lines to view games played and win percentages
-                    </p>
-                  </div>
-
-                  <div className="flex items-center gap-2">
-                    {/* Chess.com Option */}
-                    <button
-                      id="explorer-btn-chesscom"
-                      type="button"
-                      onClick={() => setExplorerPlatform('chess.com')}
-                      className={`px-3.5 py-1.5 rounded-xl font-bold text-xs flex items-center gap-1.5 transition-all cursor-pointer ${
-                        explorerPlatform === 'chess.com'
-                          ? 'bg-emerald-600 text-white shadow-md shadow-emerald-950/40 ring-2 ring-emerald-400'
-                          : 'bg-[#10121a] border border-zinc-800 text-zinc-400 hover:text-zinc-200'
-                      }`}
-                    >
-                      <div className="w-3.5 h-3.5 rounded-full bg-emerald-400 flex items-center justify-center text-[8px] text-black font-black">
-                        C
-                      </div>
-                      <span>Chess.com</span>
-                    </button>
-
-                    {/* Lichess Option */}
-                    <button
-                      id="explorer-btn-lichess"
-                      type="button"
-                      onClick={() => setExplorerPlatform('lichess')}
-                      className={`px-3.5 py-1.5 rounded-xl font-bold text-xs flex items-center gap-1.5 transition-all cursor-pointer ${
-                        explorerPlatform === 'lichess'
-                          ? 'bg-sky-600 text-white shadow-md shadow-sky-950/40 ring-2 ring-sky-400'
-                          : 'bg-[#10121a] border border-zinc-800 text-zinc-400 hover:text-zinc-200'
-                      }`}
-                    >
-                      <div className="w-3.5 h-3.5 rounded-full bg-sky-400 flex items-center justify-center text-[8px] text-black font-black">
-                        ♞
-                      </div>
-                      <span>Lichess</span>
-                    </button>
-                  </div>
-                </div>
-
-                {/* IDENTIFIED OPENING & VARIATION HERO DISPLAY */}
+              <div id="content-opening-explorer" className="space-y-3">
+                {/* Compact Header: Database Switch + Opening Name + Controls */}
                 <div
                   id="explorer-opening-variation-banner"
-                  className="p-4 rounded-xl bg-gradient-to-r from-[#10241f] via-[#122228] to-[#111c25] border border-emerald-500/40 shadow-lg shadow-emerald-950/20 space-y-3"
+                  className="rounded-lg border border-[#272e39] bg-[#161a21] p-3.5 space-y-2.5"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex items-center gap-2">
-                      <span className="px-2.5 py-0.5 rounded-md text-[11px] font-mono font-black uppercase tracking-wider bg-emerald-500/25 text-emerald-300 border border-emerald-500/40">
-                        {identifiedOpening.eco}
-                      </span>
-                      <span className="px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider bg-zinc-800/80 text-zinc-300 border border-zinc-700">
-                        {identifiedOpening.isBook ? 'Recognized Opening' : 'Position Continuation'}
-                      </span>
+                    {/* Database Switch: Masters | Lichess */}
+                    <div className="flex items-center rounded border border-[#272e39] bg-[#12151a] p-0.5 text-xs">
+                      <button
+                        id="explorer-btn-masters"
+                        type="button"
+                        onClick={() => setExplorerDb('masters')}
+                        className={`px-3 py-1 rounded-xs font-medium transition-colors cursor-pointer ${
+                          explorerDb === 'masters'
+                            ? 'bg-[#248277] text-white'
+                            : 'text-slate-400 hover:text-white'
+                        }`}
+                      >
+                        Masters
+                      </button>
+                      <button
+                        id="explorer-btn-lichess"
+                        type="button"
+                        onClick={() => setExplorerDb('lichess')}
+                        className={`px-3 py-1 rounded-xs font-medium transition-colors cursor-pointer ${
+                          explorerDb === 'lichess'
+                            ? 'bg-[#248277] text-white'
+                            : 'text-slate-400 hover:text-white'
+                        }`}
+                      >
+                        Lichess
+                      </button>
                     </div>
 
-                    <div className="flex items-center gap-2 text-xs">
-                      <span className="text-zinc-400">
-                        <strong className="text-zinc-200">{openingStats?.totalGames.toLocaleString()}</strong> games in{' '}
-                        <span className="font-semibold text-emerald-400">
-                          {explorerPlatform === 'chess.com' ? 'Chess.com' : 'Lichess'}
-                        </span>
-                      </span>
+                    {/* Step Back / Reset */}
+                    <div className="flex items-center gap-1.5 text-xs">
+                      {isExplorerLoading && (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin text-teal-400 mr-1" />
+                      )}
                       <button
                         id="btn-explorer-back"
                         type="button"
                         onClick={handleExplorerStepBack}
                         disabled={explorerFenHistory.length <= 1}
-                        className="px-2.5 py-1 rounded bg-zinc-800 hover:bg-zinc-700 disabled:opacity-40 text-zinc-300 text-xs font-semibold flex items-center gap-1 transition-colors cursor-pointer"
+                        className="px-2.5 py-1 rounded border border-[#272e39] bg-[#191d24] hover:bg-[#212731] disabled:opacity-40 text-slate-200 text-xs font-medium flex items-center gap-1 transition-colors cursor-pointer"
                       >
                         <ChevronLeft className="w-3.5 h-3.5" />
                         <span>Back</span>
@@ -4548,7 +4458,7 @@ export const PracticeModeModal: React.FC<PracticeModeModalProps> = ({
                         id="btn-explorer-reset"
                         type="button"
                         onClick={handleExplorerReset}
-                        className="px-2.5 py-1 rounded bg-zinc-800 hover:bg-zinc-700 text-zinc-300 text-xs font-semibold flex items-center gap-1 transition-colors cursor-pointer"
+                        className="px-2.5 py-1 rounded border border-[#272e39] bg-[#191d24] hover:bg-[#212731] text-slate-200 text-xs font-medium flex items-center gap-1 transition-colors cursor-pointer"
                       >
                         <RotateCcw className="w-3 h-3" />
                         <span>Reset</span>
@@ -4556,234 +4466,112 @@ export const PracticeModeModal: React.FC<PracticeModeModalProps> = ({
                     </div>
                   </div>
 
-                  {/* Stated Opening & Variation Highlight Cards */}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
-                    <div className="p-3 rounded-lg bg-black/40 border border-emerald-500/30">
-                      <div className="text-[10px] font-bold uppercase tracking-wider text-emerald-400 flex items-center gap-1.5">
-                        <BookOpen className="w-3.5 h-3.5" />
-                        <span>Opening</span>
-                      </div>
-                      <div className="text-base sm:text-lg font-black text-white mt-0.5 tracking-tight">
+                  {/* Clean Opening Title & ECO */}
+                  <div className="flex flex-wrap items-baseline justify-between gap-2 pt-1 border-t border-[#272e39]">
+                    <div className="flex items-baseline gap-2 min-w-0">
+                      <span className="font-mono text-xs font-semibold text-amber-300 shrink-0">
+                        {identifiedOpening.eco}
+                      </span>
+                      <span className="text-sm font-semibold text-slate-100 truncate">
                         {identifiedOpening.openingName}
-                      </div>
+                        {identifiedOpening.variationName &&
+                        identifiedOpening.variationName !== identifiedOpening.openingName &&
+                        identifiedOpening.variationName !== 'Initial Board'
+                          ? `: ${identifiedOpening.variationName}`
+                          : ''}
+                      </span>
                     </div>
-
-                    <div className="p-3 rounded-lg bg-black/40 border border-amber-500/30">
-                      <div className="text-[10px] font-bold uppercase tracking-wider text-amber-400 flex items-center gap-1.5">
-                        <Sparkles className="w-3.5 h-3.5" />
-                        <span>Variation</span>
-                      </div>
-                      <div className="text-base sm:text-lg font-black text-amber-300 mt-0.5 tracking-tight">
-                        {identifiedOpening.variationName}
-                      </div>
-                    </div>
+                    <span className="text-[11px] text-slate-400 font-mono tabular-nums shrink-0">
+                      {(openingStats?.totalGames || 0).toLocaleString()} games
+                    </span>
                   </div>
 
-                  {/* MOST POPULAR MOVE IN THIS POSITION SPOTLIGHT CARD */}
-                  {mostPopularMove && (
-                    <div
-                      id="explorer-most-popular-card"
-                      className="p-3.5 rounded-xl bg-gradient-to-r from-[#17251d] via-[#1b2c21] to-[#14232c] border border-amber-500/50 shadow-lg flex flex-col md:flex-row items-start md:items-center justify-between gap-3.5"
-                    >
-                      <div className="flex items-start sm:items-center gap-3">
-                        <div className="w-11 h-11 rounded-xl bg-amber-500/20 border border-amber-500/40 flex items-center justify-center text-amber-400 shrink-0 mt-0.5 sm:mt-0 shadow-inner">
-                          <Flame className="w-6 h-6 animate-pulse" />
-                        </div>
-                        <div>
-                          <div className="flex items-center gap-2 flex-wrap">
-                            <span className="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded bg-amber-500/25 text-amber-300 border border-amber-500/40 flex items-center gap-1 shadow-sm">
-                              <Star className="w-3 h-3 fill-amber-400 text-amber-400" />
-                              <span>Most Popular Move</span>
-                            </span>
-                            <span className="text-xs font-mono font-bold text-emerald-300">
-                              {mostPopularMove.popularityPct}% player choice
-                            </span>
-                            <span className="text-zinc-500 text-xs">•</span>
-                            <span className="text-xs text-zinc-300">
-                              <strong className="text-white">{mostPopularMove.gamesCount.toLocaleString()}</strong> games
-                            </span>
-                          </div>
-
-                          <div className="flex items-baseline gap-2 mt-1 flex-wrap">
-                            <span className="text-2xl font-mono font-black text-amber-300 tracking-tight">
-                              {mostPopularMove.san}
-                            </span>
-                            <span className="text-sm font-bold text-zinc-100">
-                              {mostPopularMove.nextVariationName || mostPopularMove.name}
-                            </span>
-                            <span className="text-xs font-mono font-bold text-amber-400/90">
-                              ({mostPopularMove.nextEco || mostPopularMove.eco})
-                            </span>
-                          </div>
-
-                          <div className="text-[11px] text-zinc-400 mt-1 flex items-center gap-2 flex-wrap font-medium">
-                            <span>Outcomes:</span>
-                            <span className="font-semibold text-zinc-200">{mostPopularMove.whiteWinPct}% White Wins</span>
-                            <span className="text-zinc-600">/</span>
-                            <span className="font-semibold text-zinc-400">{mostPopularMove.drawPct}% Draws</span>
-                            <span className="text-zinc-600">/</span>
-                            <span className="font-semibold text-zinc-200">{mostPopularMove.blackWinPct}% Black Wins</span>
-                          </div>
-                        </div>
-                      </div>
-
-                      <div className="flex items-center gap-2 w-full md:w-auto shrink-0">
+                  {/* Clickable Move Breadcrumbs */}
+                  {explorerMoveHistory.length > 0 ? (
+                    <div className="flex items-center gap-1 flex-wrap text-xs font-mono pt-1">
+                      <button
+                        type="button"
+                        onClick={() => handleExplorerJumpToPly(0)}
+                        className="px-1.5 py-0.5 rounded text-[11px] text-slate-400 hover:bg-[#212731] hover:text-white cursor-pointer"
+                      >
+                        Start
+                      </button>
+                      {explorerMoveHistory.map((m, i) => (
                         <button
-                          id="btn-play-popular-move"
+                          key={`${m}-${i}`}
                           type="button"
-                          onClick={() => handleExplorerMoveSelect(mostPopularMove.san)}
-                          className="flex-1 md:flex-none px-4 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-zinc-950 font-black text-xs flex items-center justify-center gap-1.5 transition-all shadow-md shadow-amber-950/40 cursor-pointer hover:scale-[1.02] active:scale-95"
-                        >
-                          <Play className="w-3.5 h-3.5 fill-current" />
-                          <span>Play Popular Move ({mostPopularMove.san})</span>
-                        </button>
-                        <button
-                          id="btn-toggle-popular-arrow"
-                          type="button"
-                          onClick={() => setShowPopularMoveOnBoard((prev) => !prev)}
-                          title={showPopularMoveOnBoard ? 'Hide Popular Move Arrow on Board' : 'Show Popular Move Arrow on Board'}
-                          className={`px-3 py-2 rounded-lg border text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer ${
-                            showPopularMoveOnBoard
-                              ? 'bg-emerald-500/20 border-emerald-500/40 text-emerald-300 hover:bg-emerald-500/30'
-                              : 'bg-zinc-800 border-zinc-700 text-zinc-400 hover:text-zinc-200'
+                          onClick={() => handleExplorerJumpToPly(i + 1)}
+                          className={`px-1.5 py-0.5 rounded text-xs transition-colors cursor-pointer ${
+                            i === explorerMoveHistory.length - 1
+                              ? 'bg-[#2a9d8f]/20 text-slate-100 font-semibold'
+                              : 'text-slate-300 hover:bg-[#212731]'
                           }`}
                         >
-                          {showPopularMoveOnBoard ? <Eye className="w-4 h-4" /> : <EyeOff className="w-4 h-4" />}
-                          <span className="hidden sm:inline">{showPopularMoveOnBoard ? 'Board Arrow' : 'Arrow Off'}</span>
+                          {i % 2 === 0 ? `${Math.floor(i / 2) + 1}.` : ''}
+                          {m}
                         </button>
-                      </div>
-                    </div>
-                  )}
-
-                  {/* Move Breadcrumbs / Played Line */}
-                  {explorerMoveHistory.length > 0 ? (
-                    <div className="p-2.5 rounded-lg bg-[#0e141a] border border-zinc-800 flex items-center gap-2 overflow-x-auto text-xs font-mono">
-                      <span className="text-zinc-500 text-[11px] font-bold shrink-0">Moves Played:</span>
-                      <div className="flex items-center gap-1.5 flex-wrap">
-                        {explorerMoveHistory.map((m, i) => (
-                          <span
-                            key={i}
-                            className={`px-1.5 py-0.5 rounded text-xs ${
-                              i === explorerMoveHistory.length - 1
-                                ? 'bg-emerald-500/30 text-emerald-200 font-bold border border-emerald-500/40'
-                                : 'bg-zinc-800 text-zinc-300'
-                            }`}
-                          >
-                            {i % 2 === 0 ? `${Math.floor(i / 2) + 1}. ` : ''}
-                            {m}
-                          </span>
-                        ))}
-                      </div>
+                      ))}
                     </div>
                   ) : (
-                    <div className="text-[11px] text-zinc-400 italic">
-                      Click any candidate move below or play moves directly on the board to explore openings.
-                    </div>
+                    <p className="text-[11px] text-slate-400">
+                      Play moves on the board or click any move below to explore book continuations.
+                    </p>
                   )}
                 </div>
 
-                {/* Statistics Table */}
-                <div className="overflow-x-auto rounded-xl border border-zinc-800 bg-[#141620]">
+                {/* Clean Lichess-Style 3-Column Opening Explorer Table */}
+                <div className="overflow-x-auto rounded-lg border border-[#272e39] bg-[#161a21]">
                   <table className="w-full text-left text-xs">
-                    <thead className="bg-[#181a26] text-zinc-400 uppercase text-[10px] font-bold border-b border-zinc-800">
+                    <thead className="bg-[#12151a] text-slate-400 uppercase text-[10px] font-semibold border-b border-[#272e39]">
                       <tr>
-                        <th className="py-2.5 px-3">Next Move</th>
-                        <th className="py-2.5 px-3">Resulting Opening / Variation</th>
-                        <th className="py-2.5 px-3">Popularity (% Share)</th>
-                        <th className="py-2.5 px-3 text-right">People / Games Played</th>
-                        <th className="py-2.5 px-3 min-w-[200px]">Win % (White / Draw / Black)</th>
+                        <th className="py-2 px-3 w-20">Move</th>
+                        <th className="py-2 px-3 w-36 text-right">Games</th>
+                        <th className="py-2 px-3">White / Draw / Black</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-zinc-800/60 font-medium">
+                    <tbody className="divide-y divide-[#212731]">
                       {candidateMovesWithDetails && candidateMovesWithDetails.length > 0 ? (
                         candidateMovesWithDetails.map((move) => (
                           <tr
                             key={move.san}
                             onClick={() => handleExplorerMoveSelect(move.san)}
-                            className={`hover:bg-zinc-800/50 cursor-pointer transition-colors group ${
-                              move.isMostPopular ? 'bg-amber-500/[0.04]' : ''
-                            }`}
+                            className="hover:bg-[#212731] cursor-pointer transition-colors"
                           >
-                            <td className="py-2.5 px-3 font-mono font-bold text-amber-300 group-hover:text-amber-200">
-                              <div className="flex items-center gap-1.5">
-                                <span className="px-2 py-1 rounded bg-amber-500/10 border border-amber-500/20 group-hover:bg-amber-500/25 transition-colors">
-                                  {move.san}
-                                </span>
-                                {move.isMostPopular ? (
-                                  <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-black uppercase tracking-wider bg-amber-500/25 text-amber-300 border border-amber-500/40 shadow-sm">
-                                    <Flame className="w-2.5 h-2.5 text-amber-400" />
-                                    <span>Most Popular</span>
-                                  </span>
-                                ) : (
-                                  <span className="px-1.5 py-0.5 rounded text-[10px] font-mono text-zinc-500 bg-zinc-800/80">
-                                    #{move.rank}
-                                  </span>
-                                )}
-                              </div>
+                            <td className="py-2 px-3 font-mono font-bold text-slate-100">
+                              {move.san}
                             </td>
-                            <td className="py-2.5 px-3 text-zinc-200">
-                              <div className="font-semibold text-zinc-100 flex items-center gap-1.5">
-                                <span>{move.nextVariationName || move.name}</span>
-                              </div>
-                              <div className="text-[11px] text-zinc-400 flex items-center gap-1 mt-0.5">
-                                <span className="text-emerald-300/90">{move.nextOpeningName}</span>
-                                <span className="text-zinc-600">•</span>
-                                <span className="font-mono text-amber-400/90 text-[10px]">{move.nextEco || move.eco}</span>
-                              </div>
+                            <td className="py-2 px-3 text-right font-mono tabular-nums text-slate-300">
+                              <span className="text-slate-100 font-medium">{move.popularityPct}%</span>
+                              <span className="text-slate-400 ml-2 text-[11px]">
+                                {move.gamesCount >= 1_000_000
+                                  ? `${(move.gamesCount / 1_000_000).toFixed(1)}M`
+                                  : move.gamesCount >= 1_000
+                                  ? `${(move.gamesCount / 1_000).toFixed(1)}k`
+                                  : move.gamesCount.toLocaleString()}
+                              </span>
                             </td>
-                            <td className="py-2.5 px-3">
-                              <div className="space-y-1">
-                                <div className="flex items-center justify-between text-[11px] font-mono">
-                                  <span className={move.isMostPopular ? 'font-black text-amber-300' : 'text-zinc-300'}>
-                                    {move.popularityPct}%
-                                  </span>
-                                  {move.isMostPopular && (
-                                    <span className="text-[9px] text-amber-400 font-bold uppercase tracking-wider">Top Move</span>
-                                  )}
+                            <td className="py-2 px-3">
+                              <div className="h-4 rounded-[3px] overflow-hidden flex text-[10px] font-semibold font-mono tabular-nums border border-[#272e39]">
+                                <div
+                                  style={{ width: `${move.whiteWinPct}%` }}
+                                  className="bg-slate-200 text-slate-900 flex items-center justify-center"
+                                  title={`White: ${move.whiteWinPct}% (${move.whiteWins.toLocaleString()})`}
+                                >
+                                  {move.whiteWinPct >= 16 && `${move.whiteWinPct}%`}
                                 </div>
-                                <div className="h-1.5 w-24 bg-zinc-800 rounded-full overflow-hidden">
-                                  <div
-                                    className={`h-full rounded-full transition-all ${
-                                      move.isMostPopular ? 'bg-amber-400' : 'bg-emerald-500/70'
-                                    }`}
-                                    style={{ width: `${Math.min(100, Math.max(8, move.relativePopularity))}%` }}
-                                  />
+                                <div
+                                  style={{ width: `${move.drawPct}%` }}
+                                  className="bg-slate-500 text-white flex items-center justify-center"
+                                  title={`Draw: ${move.drawPct}% (${move.draws.toLocaleString()})`}
+                                >
+                                  {move.drawPct >= 16 && `${move.drawPct}%`}
                                 </div>
-                              </div>
-                            </td>
-                            <td className="py-2.5 px-3 text-right font-mono text-zinc-300">
-                              {move.gamesCount.toLocaleString()}
-                            </td>
-                            <td className="py-2.5 px-3">
-                              {/* Visual tripartite win rate bar */}
-                              <div className="space-y-1">
-                                <div className="h-4 rounded-md overflow-hidden flex text-[10px] font-bold text-center font-mono">
-                                  <div
-                                    style={{ width: `${move.whiteWinPct}%` }}
-                                    className="bg-zinc-200 text-zinc-950 flex items-center justify-center"
-                                    title={`White Win: ${move.whiteWinPct}% (${move.whiteWins.toLocaleString()} games)`}
-                                  >
-                                    {move.whiteWinPct >= 18 && `${move.whiteWinPct}%`}
-                                  </div>
-                                  <div
-                                    style={{ width: `${move.drawPct}%` }}
-                                    className="bg-zinc-600 text-zinc-200 flex items-center justify-center border-x border-zinc-700"
-                                    title={`Draw: ${move.drawPct}% (${move.draws.toLocaleString()} games)`}
-                                  >
-                                    {move.drawPct >= 18 && `${move.drawPct}%`}
-                                  </div>
-                                  <div
-                                    style={{ width: `${move.blackWinPct}%` }}
-                                    className="bg-zinc-950 text-zinc-300 flex items-center justify-center"
-                                    title={`Black Win: ${move.blackWinPct}% (${move.blackWins.toLocaleString()} games)`}
-                                  >
-                                    {move.blackWinPct >= 18 && `${move.blackWinPct}%`}
-                                  </div>
-                                </div>
-                                <div className="flex justify-between text-[10px] text-zinc-400 font-mono">
-                                  <span>White: {move.whiteWinPct}%</span>
-                                  <span>Draw: {move.drawPct}%</span>
-                                  <span>Black: {move.blackWinPct}%</span>
+                                <div
+                                  style={{ width: `${move.blackWinPct}%` }}
+                                  className="bg-[#12151a] text-slate-200 flex items-center justify-center"
+                                  title={`Black: ${move.blackWinPct}% (${move.blackWins.toLocaleString()})`}
+                                >
+                                  {move.blackWinPct >= 16 && `${move.blackWinPct}%`}
                                 </div>
                               </div>
                             </td>
@@ -4791,8 +4579,8 @@ export const PracticeModeModal: React.FC<PracticeModeModalProps> = ({
                         ))
                       ) : (
                         <tr>
-                          <td colSpan={5} className="py-6 text-center text-zinc-500">
-                            No further book moves for this position. Click "Reset" or "Back".
+                          <td colSpan={3} className="py-6 text-center text-slate-400">
+                            No games found in this position. Click Back or Reset.
                           </td>
                         </tr>
                       )}
