@@ -2431,88 +2431,79 @@ export const PracticeModeModal: React.FC<PracticeModeModalProps> = ({
     <>
     <div
       id="practice-mode-modal-backdrop"
-      className={`fixed inset-0 z-50 flex items-center justify-center animate-fadeIn ${
+      className={`fixed inset-0 z-50 flex items-center justify-center ${
         isEngineBoardFullscreen
-          ? 'overflow-hidden bg-[#0b0d12]/95 backdrop-blur-md p-1 sm:p-3'
-          : 'overflow-y-auto bg-black/85 p-2 backdrop-blur-md sm:p-4'
+          ? 'overflow-hidden bg-[#140e09]/95 p-1 sm:p-3'
+          : 'overflow-y-auto bg-black/75 p-2 sm:p-4'
       }`}
       onClick={onClose}
     >
       <div
         id="practice-mode-container"
-        className={`relative flex flex-col overflow-hidden bg-[#13151e] shadow-2xl shadow-cyan-950/40 ${
+        className={`relative flex flex-col overflow-hidden bg-[#231a12] shadow-2xl ${
           isEngineBoardFullscreen
-            ? 'h-[100dvh] max-h-[100dvh] w-full max-w-4xl rounded-xl border border-zinc-800 sm:rounded-2xl'
-            : 'my-auto max-h-[92vh] w-full max-w-4xl rounded-2xl border border-cyan-500/40'
+            ? 'h-[100dvh] max-h-[100dvh] w-full max-w-4xl rounded border border-[#523e2c]'
+            : 'my-auto max-h-[92vh] w-full max-w-4xl rounded border border-[#523e2c]'
         }`}
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Decorative Accent Line */}
-        {!isEngineBoardFullscreen && (
-          <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-cyan-500 via-emerald-400 to-amber-500" />
-        )}
-
         {/* Modal Top Header */}
-        <div id="practice-mode-header" className={`flex shrink-0 items-center justify-between border-b border-zinc-800/80 bg-gradient-to-r from-[#181a24] via-[#141620] to-[#10121a] ${isEngineBoardFullscreen ? 'px-3 py-2' : 'px-5 py-3'}`}>
-          <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-cyan-500 to-blue-600 text-zinc-950 flex items-center justify-center shadow-lg shadow-cyan-500/20 font-bold">
-              <Cpu className="w-5 h-5 text-white" />
-            </div>
+        <div id="practice-mode-header" className={`flex shrink-0 items-center justify-between border-b border-[#3f3022] bg-[#1b140e] ${isEngineBoardFullscreen ? 'px-3 py-2' : 'px-5 py-3'}`}>
+          <div className="flex items-center gap-2.5">
+            <Cpu className="w-5 h-5 text-[#e6b422] shrink-0" />
             <div>
               <div className="flex items-center gap-2">
-                <h2 className="text-base sm:text-lg font-bold text-zinc-100 flex items-center gap-2">
+                <h2 className="text-base font-semibold text-[#fff8eb]">
                   Practice Mode
                 </h2>
                 {activeTab === 'play_engine' && engineGameStarted && (
-                  <div className="flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-cyan-500/20 text-cyan-300 border border-cyan-500/40">
-                    <Flame className="w-3 h-3 text-cyan-400 fill-current" />
+                  <div className="flex items-center gap-1.5 px-2 py-0.5 rounded text-[11px] font-semibold bg-[#2e2318] text-[#e6b422] border border-[#523e2c]">
                     <span>Stockfish Level {engineLevel}</span>
-                    <span className="text-zinc-400 font-mono">({getEloForLevel(engineLevel).elo} Elo)</span>
+                    <span className="text-[#c7ad8a] font-mono">({getEloForLevel(engineLevel).elo})</span>
                   </div>
                 )}
               </div>
-              <p className={`text-xs text-zinc-400 ${isEngineBoardFullscreen ? 'hidden' : 'hidden sm:block'}`}>
+              <p className={`text-[11px] text-[#c7ad8a] ${isEngineBoardFullscreen ? 'hidden' : 'hidden sm:block'}`}>
                 {activeTab === 'home'
-                  ? 'Choose a practice mode to train your repertoire, play engine matches, or solve tactics'
+                  ? 'Engine matches, opening explorer, tactical puzzles, board editor, and local 2-player chess'
                   : activeTab === 'play_engine'
-                  ? 'Interactive Chess Engine Practice & Match'
+                  ? 'Engine Match vs Stockfish'
                   : activeTab === 'explorer'
-                  ? 'Interactive Opening Explorer & Statistics'
+                  ? 'Opening Explorer & Statistics'
                   : activeTab === 'puzzles'
                   ? 'Opening Tactical Puzzles'
-                  : 'Interactive Playable Board with Board Editor & Engine Analysis'}
+                  : 'Board Editor & Position Analysis'}
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5">
             {(isEngineBoardFullscreen || activeTab === 'editor' || activeTab === 'explorer') && (
               <button
                 id="btn-flip-practice-board"
                 onClick={() => setIsFlipped((prev) => !prev)}
                 title="Flip Board Perspective"
-                className="p-2 rounded-lg bg-[#1a1d27] hover:bg-[#222533] border border-zinc-800 text-zinc-300 transition-colors cursor-pointer"
+                className="p-2 rounded bg-[#231a12] hover:bg-[#2e2318] border border-[#3f3022] text-[#e6b422] transition-colors cursor-pointer"
               >
-                <Repeat className="w-4 h-4 text-cyan-400" />
+                <Repeat className="w-4 h-4" />
               </button>
             )}
-            {/* In-app Back button: returns to Practice Home from inside submodes, or exits to App Main Menu from Practice Home */}
             <button
               id="btn-practice-back-to-home"
               onClick={activeTab === 'home' ? onClose : handleReturnToPracticeHome}
               title={activeTab === 'home' ? 'Exit to Main Menu' : 'Back to Practice Home'}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-zinc-300 hover:text-white bg-[#1a1d27] hover:bg-zinc-700 border border-zinc-700 text-xs font-semibold transition-colors cursor-pointer"
+              className="flex items-center gap-1 px-2.5 py-1.5 rounded text-[#f3e3c8] hover:text-white bg-[#231a12] hover:bg-[#2e2318] border border-[#3f3022] text-xs font-medium transition-colors cursor-pointer"
             >
               <ChevronLeft className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">{activeTab === 'home' ? 'Main Menu' : 'Practice Home'}</span>
+              <span className="hidden sm:inline">{activeTab === 'home' ? 'Home' : 'Practice'}</span>
             </button>
             <button
               id="btn-close-practice-modal"
               onClick={onClose}
               title="Close Practice Mode"
-              className="p-2 rounded-lg text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800 border border-zinc-800 transition-colors cursor-pointer"
+              className="p-1.5 rounded text-[#c7ad8a] hover:text-[#fff8eb] hover:bg-[#2e2318] transition-colors cursor-pointer"
             >
-              <X className="w-5 h-5" />
+              <X className="w-4 h-4" />
             </button>
           </div>
         </div>
@@ -2753,48 +2744,42 @@ export const PracticeModeModal: React.FC<PracticeModeModalProps> = ({
               </div>
             </section>
           ) : activeTab === 'home' ? (
-            <div id="practice-home-dashboard" className="mx-auto w-full max-w-4xl py-2 sm:py-5 animate-fadeIn space-y-6">
-              <div className="text-center space-y-2">
-                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">
-                  <Sparkles className="w-3.5 h-3.5 text-cyan-400" />
-                  Practice &amp; Training Hub
-                </span>
-                <h3 className="text-2xl font-black text-zinc-100 sm:text-3xl">
-                  Select Practice Option
+            <div id="practice-home-dashboard" className="mx-auto w-full max-w-4xl py-2 space-y-4">
+              <div className="space-y-1">
+                <h3 className="text-lg font-semibold text-[#fff8eb]">
+                  Choose Training Mode
                 </h3>
-                <p className="text-xs sm:text-sm text-zinc-400 max-w-lg mx-auto leading-relaxed">
-                  Choose an option below to play engine matches, explore opening book moves &amp; statistics, solve tactical puzzles, or analyze positions.
+                <p className="text-xs text-[#c7ad8a]">
+                  Play against Stockfish, browse master statistics, solve puzzles, edit positions, or play local 2-player chess.
                 </p>
               </div>
 
-              {/* 4 Interactive Practice Options Grid */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
+              {/* Maple Wood + Red/Yellow Practice Options Grid */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 {/* 1. Play Against Engine */}
                 <button
                   type="button"
                   id="practice-home-card-play-engine"
                   onClick={() => handleTabChange('play_engine')}
-                  className="group relative flex flex-col justify-between rounded-2xl border border-amber-500/30 bg-gradient-to-br from-[#1a1824] via-[#161722] to-[#12131c] p-5 text-left transition-all hover:-translate-y-1 hover:border-amber-400/70 hover:shadow-xl hover:shadow-amber-500/10 cursor-pointer"
+                  className="group flex flex-col justify-between rounded border-2 border-[#c93b32]/75 bg-[#18120c] p-4 text-left transition-colors hover:bg-[#2e2318] hover:border-[#c93b32] cursor-pointer"
                 >
                   <div>
-                    <div className="flex items-center justify-between mb-3">
-                      <div className="flex h-12 w-12 items-center justify-center rounded-xl border border-amber-400/40 bg-amber-500/15 text-amber-400 group-hover:scale-105 transition-transform shadow-md shadow-amber-950/30">
-                        <Swords className="h-6 w-6" />
-                      </div>
-                      <span className="rounded-full border border-amber-500/30 bg-amber-500/10 px-2.5 py-0.5 text-[10px] font-bold text-amber-300 uppercase tracking-wider">
+                    <div className="flex items-center justify-between mb-2">
+                      <Swords className="h-5 w-5 text-[#c93b32]" />
+                      <span className="text-[10px] font-semibold uppercase tracking-wider text-[#ebd3a8]">
                         Levels 1–18
                       </span>
                     </div>
-                    <h4 className="text-lg font-black text-white group-hover:text-amber-300 transition-colors">
+                    <h4 className="text-base font-semibold text-[#fff8eb]">
                       Play Against Engine
                     </h4>
-                    <p className="mt-1.5 text-xs leading-relaxed text-zinc-400">
-                      Play practice matches against Stockfish across 18 difficulty levels with custom timers, clocks, and full game analysis.
+                    <p className="mt-1 text-xs leading-relaxed text-[#c7ad8a]">
+                      Play matches against Stockfish across 18 levels with custom clocks and post-game review.
                     </p>
                   </div>
-                  <div className="mt-4 flex items-center gap-1.5 text-xs font-bold text-amber-400">
-                    <span>Play Engine Match</span>
-                    <ChevronRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
+                  <div className="mt-3 flex items-center gap-1 text-xs font-semibold text-[#e6b422]">
+                    <span>Start Engine Match</span>
+                    <ChevronRight className="h-3.5 w-3.5" />
                   </div>
                 </button>
 
@@ -2803,27 +2788,25 @@ export const PracticeModeModal: React.FC<PracticeModeModalProps> = ({
                   type="button"
                   id="practice-home-card-explorer"
                   onClick={() => handleTabChange('explorer')}
-                  className="group relative flex flex-col justify-between rounded-2xl border border-emerald-500/30 bg-gradient-to-br from-[#141d1a] via-[#121918] to-[#0f1414] p-5 text-left transition-all hover:-translate-y-1 hover:border-emerald-400/70 hover:shadow-xl hover:shadow-emerald-500/10 cursor-pointer"
+                  className="group flex flex-col justify-between rounded border-2 border-[#e6b422]/75 bg-[#18120c] p-4 text-left transition-colors hover:bg-[#2e2318] hover:border-[#e6b422] cursor-pointer"
                 >
                   <div>
-                    <div className="flex items-center justify-between mb-3">
-                      <div className="flex h-12 w-12 items-center justify-center rounded-xl border border-emerald-400/40 bg-emerald-500/15 text-emerald-400 group-hover:scale-105 transition-transform shadow-md shadow-emerald-950/30">
-                        <Compass className="h-6 w-6" />
-                      </div>
-                      <span className="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 text-[10px] font-bold text-emerald-300 uppercase tracking-wider">
+                    <div className="flex items-center justify-between mb-2">
+                      <Compass className="h-5 w-5 text-[#e6b422]" />
+                      <span className="text-[10px] font-semibold uppercase tracking-wider text-[#ebd3a8]">
                         Master Stats
                       </span>
                     </div>
-                    <h4 className="text-lg font-black text-white group-hover:text-emerald-300 transition-colors">
+                    <h4 className="text-base font-semibold text-[#fff8eb]">
                       Opening Explorer
                     </h4>
-                    <p className="mt-1.5 text-xs leading-relaxed text-zinc-400">
-                      Browse opening master games, explore win rates and statistics from Chess.com, Lichess, and Master games.
+                    <p className="mt-1 text-xs leading-relaxed text-[#c7ad8a]">
+                      Inspect move popularity, win-rate statistics, and opening book lines position by position.
                     </p>
                   </div>
-                  <div className="mt-4 flex items-center gap-1.5 text-xs font-bold text-emerald-400">
-                    <span>Explore Openings</span>
-                    <ChevronRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
+                  <div className="mt-3 flex items-center gap-1 text-xs font-semibold text-[#e6b422]">
+                    <span>Open Explorer</span>
+                    <ChevronRight className="h-3.5 w-3.5" />
                   </div>
                 </button>
 
@@ -2832,27 +2815,25 @@ export const PracticeModeModal: React.FC<PracticeModeModalProps> = ({
                   type="button"
                   id="practice-home-card-puzzles"
                   onClick={() => handleTabChange('puzzles')}
-                  className="group relative flex flex-col justify-between rounded-2xl border border-purple-500/30 bg-gradient-to-br from-[#1a1526] via-[#161220] to-[#120f1a] p-5 text-left transition-all hover:-translate-y-1 hover:border-purple-400/70 hover:shadow-xl hover:shadow-purple-500/10 cursor-pointer"
+                  className="group flex flex-col justify-between rounded border-2 border-[#e6b422]/75 bg-[#18120c] p-4 text-left transition-colors hover:bg-[#2e2318] hover:border-[#e6b422] cursor-pointer"
                 >
                   <div>
-                    <div className="flex items-center justify-between mb-3">
-                      <div className="flex h-12 w-12 items-center justify-center rounded-xl border border-purple-400/40 bg-purple-500/15 text-purple-400 group-hover:scale-105 transition-transform shadow-md shadow-purple-950/30">
-                        <Puzzle className="h-6 w-6" />
-                      </div>
-                      <span className="rounded-full border border-purple-500/30 bg-purple-500/10 px-2.5 py-0.5 text-[10px] font-bold text-purple-300 uppercase tracking-wider">
-                        Tactics Training
+                    <div className="flex items-center justify-between mb-2">
+                      <Puzzle className="h-5 w-5 text-[#e6b422]" />
+                      <span className="text-[10px] font-semibold uppercase tracking-wider text-[#ebd3a8]">
+                        Tactics
                       </span>
                     </div>
-                    <h4 className="text-lg font-black text-white group-hover:text-purple-300 transition-colors">
+                    <h4 className="text-base font-semibold text-[#fff8eb]">
                       Puzzles
                     </h4>
-                    <p className="mt-1.5 text-xs leading-relaxed text-zinc-400">
-                      Solve curated tactical puzzles for your variations. Train pattern recognition and master tactical calculation.
+                    <p className="mt-1 text-xs leading-relaxed text-[#c7ad8a]">
+                      Solve curated tactical puzzles from your openings and train calculation.
                     </p>
                   </div>
-                  <div className="mt-4 flex items-center gap-1.5 text-xs font-bold text-purple-400">
+                  <div className="mt-3 flex items-center gap-1 text-xs font-semibold text-[#e6b422]">
                     <span>Solve Puzzles</span>
-                    <ChevronRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
+                    <ChevronRight className="h-3.5 w-3.5" />
                   </div>
                 </button>
 
@@ -2861,27 +2842,25 @@ export const PracticeModeModal: React.FC<PracticeModeModalProps> = ({
                   type="button"
                   id="practice-home-card-editor"
                   onClick={() => handleTabChange('editor')}
-                  className="group relative flex flex-col justify-between rounded-2xl border border-cyan-500/30 bg-gradient-to-br from-[#121c26] via-[#101720] to-[#0d131a] p-5 text-left transition-all hover:-translate-y-1 hover:border-cyan-400/70 hover:shadow-xl hover:shadow-cyan-500/10 cursor-pointer"
+                  className="group flex flex-col justify-between rounded border-2 border-[#c93b32]/75 bg-[#18120c] p-4 text-left transition-colors hover:bg-[#2e2318] hover:border-[#c93b32] cursor-pointer"
                 >
                   <div>
-                    <div className="flex items-center justify-between mb-3">
-                      <div className="flex h-12 w-12 items-center justify-center rounded-xl border border-cyan-400/40 bg-cyan-500/15 text-cyan-400 group-hover:scale-105 transition-transform shadow-md shadow-cyan-950/30">
-                        <Sliders className="h-6 w-6" />
-                      </div>
-                      <span className="rounded-full border border-cyan-500/30 bg-cyan-500/10 px-2.5 py-0.5 text-[10px] font-bold text-cyan-300 uppercase tracking-wider">
-                        Interactive Setup
+                    <div className="flex items-center justify-between mb-2">
+                      <Sliders className="h-5 w-5 text-[#c93b32]" />
+                      <span className="text-[10px] font-semibold uppercase tracking-wider text-[#ebd3a8]">
+                        Custom Setup
                       </span>
                     </div>
-                    <h4 className="text-lg font-black text-white group-hover:text-cyan-300 transition-colors">
+                    <h4 className="text-base font-semibold text-[#fff8eb]">
                       Board Editor &amp; Analysis
                     </h4>
-                    <p className="mt-1.5 text-xs leading-relaxed text-zinc-400">
-                      Set up custom positions, paste FENs, place pieces, and evaluate positions using real-time Stockfish engine calculations.
+                    <p className="mt-1 text-xs leading-relaxed text-[#c7ad8a]">
+                      Place pieces freely, load custom FENs, and run Stockfish evaluation on any position.
                     </p>
                   </div>
-                  <div className="mt-4 flex items-center gap-1.5 text-xs font-bold text-cyan-400">
-                    <span>Open Board Editor</span>
-                    <ChevronRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
+                  <div className="mt-3 flex items-center gap-1 text-xs font-semibold text-[#e6b422]">
+                    <span>Open Editor</span>
+                    <ChevronRight className="h-3.5 w-3.5" />
                   </div>
                 </button>
 
@@ -2890,27 +2869,25 @@ export const PracticeModeModal: React.FC<PracticeModeModalProps> = ({
                   type="button"
                   id="practice-home-card-solo-chess"
                   onClick={() => handleTabChange('solo')}
-                  className="group relative flex flex-col justify-between rounded-2xl border border-rose-500/30 bg-gradient-to-br from-[#231420] via-[#191422] to-[#12121b] p-5 text-left transition-all hover:-translate-y-1 hover:border-rose-400/70 hover:shadow-xl hover:shadow-rose-500/10 cursor-pointer sm:col-span-2"
+                  className="group flex flex-col justify-between rounded border-2 border-[#b58863]/75 bg-[#18120c] p-4 text-left transition-colors hover:bg-[#2e2318] hover:border-[#e6b422] cursor-pointer sm:col-span-2"
                 >
                   <div>
-                    <div className="flex items-center justify-between mb-3">
-                      <div className="flex h-12 w-12 items-center justify-center rounded-xl border border-rose-400/40 bg-rose-500/15 text-rose-400 group-hover:scale-105 transition-transform shadow-md shadow-rose-950/30">
-                        <Users className="h-6 w-6" />
-                      </div>
-                      <span className="rounded-full border border-rose-500/30 bg-rose-500/10 px-2.5 py-0.5 text-[10px] font-bold text-rose-300 uppercase tracking-wider">
-                        Local 2-Player • Rotational Board
+                    <div className="flex items-center justify-between mb-2">
+                      <Users className="h-5 w-5 text-[#ebd3a8]" />
+                      <span className="text-[10px] font-semibold uppercase tracking-wider text-[#ebd3a8]">
+                        Local 2-Player · Auto-Rotate
                       </span>
                     </div>
-                    <h4 className="text-lg font-black text-white group-hover:text-rose-300 transition-colors">
+                    <h4 className="text-base font-semibold text-[#fff8eb]">
                       Solo Chess
                     </h4>
-                    <p className="mt-1.5 text-xs leading-relaxed text-zinc-400">
-                      Play local two-player chess on the same device with optional automatic 180° board rotation after every move, draw offers, resignations, and separate post-game move analysis for both players.
+                    <p className="mt-1 text-xs leading-relaxed text-[#c7ad8a]">
+                      Play local two-player chess on one device with optional 180° board rotation and post-game move analysis.
                     </p>
                   </div>
-                  <div className="mt-4 flex items-center gap-1.5 text-xs font-bold text-rose-400">
+                  <div className="mt-3 flex items-center gap-1 text-xs font-semibold text-[#e6b422]">
                     <span>Play Solo Chess</span>
-                    <ChevronRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
+                    <ChevronRight className="h-3.5 w-3.5" />
                   </div>
                 </button>
               </div>

@@ -5,6 +5,7 @@ import { BadMoveRefutation, Variation } from './types/chess';
 import { Chessboard } from './components/Chessboard';
 import { MoveExplanationPanel } from './components/MoveExplanationPanel';
 import { AllOpeningsScreen, OpeningVariationsScreen } from './components/OpeningNavigationScreens';
+import { AnalysisBoardScreen } from './components/AnalysisBoardScreen';
 import { DeviationRefutationCard } from './components/DeviationRefutationCard';
 import { analyzeDeviation, DeviationAnalysis } from './utils/deviationAnalyzer';
 import { Navbar, type LanguageCode } from './components/Navbar';
@@ -87,7 +88,7 @@ export default function App() {
   const [onboardingMode, setOnboardingMode] = useState<'tour' | 'basics' | null>(null);
   const [selectedOpeningId, setSelectedOpeningId] = useState<string>('ruy-lopez');
   const [selectedVariationId, setSelectedVariationId] = useState<string>('ruy-lopez-berlin');
-  const [navigationScreen, setNavigationScreen] = useState<'home' | 'openings' | 'variations' | 'study'>('home');
+  const [navigationScreen, setNavigationScreen] = useState<'home' | 'openings' | 'variations' | 'study' | 'analysis'>('home');
   const [currentMoveIndex, setCurrentMoveIndex] = useState<number>(-1); // -1 = start position
   const [viewMode, setViewMode] = useState<'repertoire' | 'grandmaster'>('repertoire');
   const [activeGmGameId, setActiveGmGameId] = useState<string | null>(null);
@@ -138,7 +139,7 @@ export default function App() {
     finalFen: string;
     lastMove: { from: string; to: string } | null;
   } | null>(null);
-  const onboardingReturnScreenRef = useRef<'home' | 'openings' | 'variations' | 'study'>('home');
+  const onboardingReturnScreenRef = useRef<'home' | 'openings' | 'variations' | 'study' | 'analysis'>('home');
   const practiceExitedProgrammaticallyRef = useRef(false);
   const isPracticeOpenRef = useRef(false);
   const sessionTickRef = useRef<number | null>(null);
@@ -173,7 +174,7 @@ export default function App() {
       const state = event.state as {
         chessAppPractice?: boolean;
         chessAppScreen?: string;
-        navigationScreen?: 'home' | 'openings' | 'variations' | 'study';
+        navigationScreen?: 'home' | 'openings' | 'variations' | 'study' | 'analysis';
       } | null;
 
       // If the user is currently inside Practice Mode and presses back, always close
@@ -202,7 +203,7 @@ export default function App() {
       if (state?.chessAppScreen === 'main-menu' || state?.chessAppScreen === 'home') {
         const screen = state.navigationScreen;
         setNavigationScreen(
-          screen === 'openings' || screen === 'variations' || screen === 'study' ? screen : 'home'
+          screen === 'openings' || screen === 'variations' || screen === 'study' || screen === 'analysis' ? screen : 'home'
         );
         setShowOpeningCinematic(false);
         return;
@@ -487,7 +488,7 @@ export default function App() {
     return getGrandmasterGameExplanations(activeGmGame, currentVariation);
   }, [activeGmGame, currentVariation]);
 
-  const navigateToScreen = useCallback((screen: 'home' | 'openings' | 'variations' | 'study') => {
+  const navigateToScreen = useCallback((screen: 'home' | 'openings' | 'variations' | 'study' | 'analysis') => {
     aiVoiceCoach.stop();
     window.history.pushState(
       { chessAppScreen: 'main-menu', navigationScreen: screen },
@@ -1092,7 +1093,7 @@ export default function App() {
   }
 
   return (
-    <div data-color-mode={colorMode} className="app-shell min-h-screen text-[#eceae6] flex flex-col font-sans selection:bg-[#629924]/30 selection:text-white">
+    <div data-color-mode={colorMode} className="app-shell min-h-screen text-[#f3e3c8] flex flex-col font-sans selection:bg-[#e6b422]/30 selection:text-white">
       {/* Top Navbar */}
       <Navbar
         activeScreen={navigationScreen}
@@ -1162,23 +1163,23 @@ export default function App() {
       <main className="flex-1 max-w-[1360px] w-full mx-auto px-3 sm:px-5 py-4 flex flex-col gap-4">
         {navigationScreen === 'home' && (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-            {/* Left / Center Lobby Column */}
+            {/* Left / Center Maple Wood Lobby Column */}
             <div className="lg:col-span-8 space-y-5">
-              {/* Lichess-style Quick Launch Grid */}
-              <section id="home-opening-library" aria-label="Quick actions" className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {/* Maple Wood Quick Launch Grid (Red & Yellow Outlines) */}
+              <section id="home-opening-library" aria-label="Quick actions" className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                 <button
                   id="home-see-all-openings-btn"
                   type="button"
                   onClick={() => navigateToScreen('openings')}
-                  className="group flex flex-col justify-between rounded border border-[#383530] bg-[#262421] p-5 text-left transition-colors hover:bg-[#302e2c] hover:border-[#629924] cursor-pointer min-h-[118px]"
+                  className="group flex flex-col justify-between rounded border-2 border-[#e6b422]/75 bg-[#231a12] p-5 text-left transition-colors hover:bg-[#2e2318] hover:border-[#e6b422] cursor-pointer min-h-[122px]"
                 >
                   <div className="flex items-center justify-between">
-                    <span className="text-[11px] font-semibold uppercase tracking-wider text-[#a3a09a]">Library</span>
-                    <BookOpen className="h-4 w-4 text-[#629924]" />
+                    <span className="text-[11px] font-semibold uppercase tracking-wider text-[#ebd3a8]">Repertoire</span>
+                    <BookOpen className="h-4 w-4 text-[#e6b422]" />
                   </div>
                   <div className="mt-3">
-                    <div className="text-lg font-semibold text-white group-hover:text-[#eceae6]">Opening Explorer</div>
-                    <div className="mt-0.5 text-xs text-[#a3a09a]">32 White & Black openings · 384 variations</div>
+                    <div className="text-lg font-semibold text-[#fff8eb]">Opening Explorer</div>
+                    <div className="mt-0.5 text-xs text-[#c7ad8a]">32 White & Black openings · 384 variations</div>
                   </div>
                 </button>
 
@@ -1186,15 +1187,15 @@ export default function App() {
                   type="button"
                   id="home-practice-mode-btn"
                   onClick={openPractice}
-                  className="group flex flex-col justify-between rounded border border-[#383530] bg-[#262421] p-5 text-left transition-colors hover:bg-[#302e2c] hover:border-[#3893e8] cursor-pointer min-h-[118px]"
+                  className="group flex flex-col justify-between rounded border-2 border-[#c93b32]/75 bg-[#231a12] p-5 text-left transition-colors hover:bg-[#2e2318] hover:border-[#c93b32] cursor-pointer min-h-[122px]"
                 >
                   <div className="flex items-center justify-between">
-                    <span className="text-[11px] font-semibold uppercase tracking-wider text-[#a3a09a]">Engine & Tactics</span>
-                    <Cpu className="h-4 w-4 text-[#3893e8]" />
+                    <span className="text-[11px] font-semibold uppercase tracking-wider text-[#ebd3a8]">Engine & Tactics</span>
+                    <Cpu className="h-4 w-4 text-[#c93b32]" />
                   </div>
                   <div className="mt-3">
-                    <div className="text-lg font-semibold text-white">Practice vs Stockfish</div>
-                    <div className="mt-0.5 text-xs text-[#a3a09a]">Levels 1–18, Solo Chess & opening puzzles</div>
+                    <div className="text-lg font-semibold text-[#fff8eb]">Practice vs Stockfish</div>
+                    <div className="mt-0.5 text-xs text-[#c7ad8a]">Levels 1–18, Solo Chess & opening puzzles</div>
                   </div>
                 </button>
 
@@ -1202,47 +1203,47 @@ export default function App() {
                   type="button"
                   id="home-play-online-btn"
                   onClick={() => setIsOnlineChessGameOpen(true)}
-                  className="group flex flex-col justify-between rounded border border-[#383530] bg-[#262421] p-5 text-left transition-colors hover:bg-[#302e2c] hover:border-[#629924] cursor-pointer min-h-[118px]"
+                  className="group flex flex-col justify-between rounded border-2 border-[#c93b32]/75 bg-[#231a12] p-5 text-left transition-colors hover:bg-[#2e2318] hover:border-[#c93b32] cursor-pointer min-h-[122px]"
                 >
                   <div className="flex items-center justify-between">
-                    <span className="text-[11px] font-semibold uppercase tracking-wider text-[#a3a09a]">Live Match</span>
-                    <Swords className="h-4 w-4 text-[#d5a84c]" />
+                    <span className="text-[11px] font-semibold uppercase tracking-wider text-[#ebd3a8]">Live Match</span>
+                    <Swords className="h-4 w-4 text-[#c93b32]" />
                   </div>
                   <div className="mt-3">
-                    <div className="text-lg font-semibold text-white">Play Online</div>
-                    <div className="mt-0.5 text-xs text-[#a3a09a]">Peer-to-peer live games with clock & review</div>
+                    <div className="text-lg font-semibold text-[#fff8eb]">Play Online</div>
+                    <div className="mt-0.5 text-xs text-[#c7ad8a]">Peer-to-peer live games with clock & review</div>
                   </div>
                 </button>
 
                 <button
                   type="button"
                   onClick={() => navigateToScreen('study')}
-                  className="group flex flex-col justify-between rounded border border-[#383530] bg-[#262421] p-5 text-left transition-colors hover:bg-[#302e2c] hover:border-[#629924] cursor-pointer min-h-[118px]"
+                  className="group flex flex-col justify-between rounded border-2 border-[#e6b422]/75 bg-[#231a12] p-5 text-left transition-colors hover:bg-[#2e2318] hover:border-[#e6b422] cursor-pointer min-h-[122px]"
                 >
                   <div className="flex items-center justify-between">
-                    <span className="text-[11px] font-semibold uppercase tracking-wider text-[#a3a09a]">Resume Study</span>
-                    <ChevronRight className="h-4 w-4 text-[#a3a09a] group-hover:translate-x-0.5 transition-transform" />
+                    <span className="text-[11px] font-semibold uppercase tracking-wider text-[#ebd3a8]">Continue Opening</span>
+                    <ChevronRight className="h-4 w-4 text-[#e6b422] group-hover:translate-x-0.5 transition-transform" />
                   </div>
                   <div className="mt-3">
-                    <div className="text-lg font-semibold text-white truncate">{currentOpening.name}</div>
-                    <div className="mt-0.5 text-xs text-[#a3a09a] truncate">{currentVariation.name} · {currentOpening.ecoCode}</div>
+                    <div className="text-lg font-semibold text-[#fff8eb] truncate">{currentOpening.name}</div>
+                    <div className="mt-0.5 text-xs text-[#c7ad8a] truncate">{currentVariation.name} · {currentOpening.ecoCode}</div>
                   </div>
                 </button>
               </section>
 
-              {/* Quick-Access Openings Table (Lichess Lobby / Explorer style) */}
-              <section aria-label="Popular openings" className="rounded border border-[#383530] bg-[#262421] overflow-hidden">
-                <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 border-b border-[#383530] bg-[#1d1b18]">
+              {/* Quick-Access Openings Table (Maple Wood Surface) */}
+              <section aria-label="Popular openings" className="rounded border border-[#3f3022] bg-[#231a12] overflow-hidden">
+                <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 border-b border-[#3f3022] bg-[#1b140e]">
                   <div className="flex items-center gap-3">
-                    <h2 className="text-xs font-semibold uppercase tracking-wider text-[#eceae6]">Quick-Start Openings</h2>
-                    <div className="flex items-center rounded bg-[#262421] border border-[#383530] p-0.5 text-[11px]">
+                    <h2 className="text-xs font-semibold uppercase tracking-wider text-[#ebd3a8]">Quick-Start Openings</h2>
+                    <div className="flex items-center rounded bg-[#231a12] border border-[#3f3022] p-0.5 text-[11px]">
                       {(['all', 'white', 'black'] as const).map((f) => (
                         <button
                           key={f}
                           type="button"
                           onClick={() => setHomeSideFilter(f)}
                           className={`px-2 py-0.5 rounded-xs capitalize transition-colors cursor-pointer ${
-                            homeSideFilter === f ? 'bg-[#36332f] text-white font-semibold' : 'text-[#a3a09a] hover:text-white'
+                            homeSideFilter === f ? 'bg-[#b58863] text-[#18120c] font-bold' : 'text-[#c7ad8a] hover:text-[#fff8eb]'
                           }`}
                         >
                           {f}
@@ -1253,13 +1254,13 @@ export default function App() {
                   <button
                     type="button"
                     onClick={() => navigateToScreen('openings')}
-                    className="text-xs font-medium text-[#3893e8] hover:underline cursor-pointer"
+                    className="text-xs font-medium text-[#e6b422] hover:underline cursor-pointer"
                   >
                     All {openings.length} openings →
                   </button>
                 </div>
 
-                <div className="divide-y divide-[#302e2c]">
+                <div className="divide-y divide-[#32251a]">
                   {openings
                     .filter((o) => homeSideFilter === 'all' || o.side === homeSideFilter)
                     .slice(0, 8)
@@ -1270,24 +1271,24 @@ export default function App() {
                           key={opening.id}
                           type="button"
                           onClick={() => handleSelectOpening(opening.id)}
-                          className="w-full flex items-center justify-between gap-3 px-4 py-2.5 text-left hover:bg-[#302e2c] transition-colors cursor-pointer"
+                          className="w-full flex items-center justify-between gap-3 px-4 py-2.5 text-left hover:bg-[#2e2318] transition-colors cursor-pointer"
                         >
                           <div className="flex items-center gap-3 min-w-0">
                             <span
                               className={`w-2.5 h-2.5 rounded-full shrink-0 border ${
                                 opening.side === 'white'
-                                  ? 'bg-[#eceae6] border-[#bababa]'
-                                  : 'bg-[#1d1b18] border-[#78756f]'
+                                  ? 'bg-[#ebd3a8] border-[#c7ad8a]'
+                                  : 'bg-[#2b1d11] border-[#b58863]'
                               }`}
                               title={opening.side === 'white' ? 'White opening' : 'Black defense'}
                             />
-                            <span className="font-mono text-xs text-[#a3a09a] w-10 shrink-0">{opening.ecoCode}</span>
-                            <span className="text-sm font-medium text-[#eceae6] truncate">{opening.name}</span>
+                            <span className="font-mono text-xs text-[#b58863] w-10 shrink-0">{opening.ecoCode}</span>
+                            <span className="text-sm font-medium text-[#fff8eb] truncate">{opening.name}</span>
                           </div>
-                          <div className="flex items-center gap-3 shrink-0 text-xs text-[#a3a09a]">
+                          <div className="flex items-center gap-3 shrink-0 text-xs text-[#c7ad8a]">
                             <span className="hidden sm:inline">{opening.variations.length} lines</span>
-                            {locked && <Lock className="w-3.5 h-3.5 text-[#d5a84c]" />}
-                            <ChevronRight className="w-3.5 h-3.5 opacity-50" />
+                            {locked && <Lock className="w-3.5 h-3.5 text-[#e6b422]" />}
+                            <ChevronRight className="w-3.5 h-3.5 opacity-60" />
                           </div>
                         </button>
                       );
@@ -1296,53 +1297,62 @@ export default function App() {
               </section>
             </div>
 
-            {/* Right Sidebar: Featured Board & Player Summary */}
+            {/* Right Sidebar: Maple Wood Analysis Board Launcher & Player Summary */}
             <aside className="lg:col-span-4 space-y-4">
-              <div className="rounded border border-[#383530] bg-[#262421] p-3 space-y-3">
+              <div className="rounded border-2 border-[#b58863]/60 bg-[#231a12] p-3.5 space-y-3">
                 <div className="flex items-center justify-between text-xs">
-                  <span className="font-semibold text-[#eceae6] truncate">{currentOpening.name}</span>
-                  <span className="font-mono text-[#a3a09a]">{currentOpening.ecoCode}</span>
+                  <span className="font-semibold text-[#ebd3a8]">Stockfish Analysis Board</span>
+                  <span className="font-mono text-[11px] text-[#e6b422]">MultiPV 3</span>
                 </div>
                 <div
-                  onClick={() => navigateToScreen('study')}
+                  onClick={() => navigateToScreen('analysis')}
                   className="cursor-pointer"
-                  title="Click to open full Analysis Board"
+                  title="Open Stockfish Analysis Board"
                 >
                   <Chessboard
-                    fen={currentFen}
+                    fen={START_FEN}
                     flipped={flipped}
-                    theme={boardTheme}
-                    lastMove={lastMoveHighlight}
+                    theme="maple"
                     interactive={false}
                   />
                 </div>
                 <button
                   type="button"
-                  onClick={() => navigateToScreen('study')}
-                  className="w-full py-2 rounded bg-[#629924] hover:bg-[#74b22c] text-white text-xs font-semibold transition-colors cursor-pointer"
+                  onClick={() => navigateToScreen('analysis')}
+                  className="w-full py-2.5 rounded bg-[#c93b32] hover:bg-[#dc4b41] text-white text-xs font-semibold transition-colors cursor-pointer"
                 >
                   Open Analysis Board
                 </button>
+                <p className="text-[11px] text-[#c7ad8a] text-center">
+                  Live Stockfish lines from move 1 · PGN, Screenshot & Video import
+                </p>
               </div>
 
-              <div className="rounded border border-[#383530] bg-[#262421] p-3.5 flex items-center justify-between text-xs">
+              <div className="rounded border border-[#3f3022] bg-[#231a12] p-3.5 flex items-center justify-between text-xs">
                 <div>
-                  <div className="text-[#a3a09a]">Completed Lines</div>
-                  <div className="text-base font-semibold text-white mt-0.5">{completedVariationIds.length}</div>
+                  <div className="text-[#c7ad8a]">Completed</div>
+                  <div className="text-base font-semibold text-[#fff8eb] mt-0.5">{completedVariationIds.length}</div>
                 </div>
-                <div className="h-8 w-px bg-[#383530]" />
+                <div className="h-8 w-px bg-[#3f3022]" />
                 <div>
-                  <div className="text-[#a3a09a]">Daily Streak</div>
-                  <div className="text-base font-semibold text-[#d5a84c] mt-0.5">{userProfile.currentStreak}d</div>
+                  <div className="text-[#c7ad8a]">Streak</div>
+                  <div className="text-base font-semibold text-[#e6b422] mt-0.5">{userProfile.currentStreak}d</div>
                 </div>
-                <div className="h-8 w-px bg-[#383530]" />
+                <div className="h-8 w-px bg-[#3f3022]" />
                 <div>
-                  <div className="text-[#a3a09a]">Points</div>
-                  <div className="text-base font-semibold text-white mt-0.5">{userProfile.totalPoints}</div>
+                  <div className="text-[#c7ad8a]">Points</div>
+                  <div className="text-base font-semibold text-[#ebd3a8] mt-0.5">{userProfile.totalPoints}</div>
                 </div>
               </div>
             </aside>
           </div>
+        )}
+
+        {navigationScreen === 'analysis' && (
+          <AnalysisBoardScreen
+            boardTheme={boardTheme}
+            onBackHome={() => navigateToScreen('home')}
+          />
         )}
 
         {navigationScreen === 'openings' && (

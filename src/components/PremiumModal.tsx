@@ -1,26 +1,17 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import {
   Crown,
-  Sparkles,
   Check,
   Copy,
   CheckCircle2,
   ShieldCheck,
-  Zap,
-  CreditCard,
   X,
-  Lock,
-  Flame,
-  Award,
   ExternalLink,
   Eye,
   EyeOff,
   QrCode,
   Smartphone,
-  ChevronRight,
-  ArrowLeft,
 } from 'lucide-react';
-
 import { PaidPlanTier } from '../utils/pricingLocks';
 
 interface PremiumModalProps {
@@ -38,11 +29,6 @@ interface PaymentAppInfo {
   id: PaymentApp;
   name: string;
   shortName: string;
-  tagline: string;
-  themeColor: string;
-  bgGradient: string;
-  badgeBg: string;
-  borderActive: string;
   instructions: string[];
   deeplinkPrefix: string;
 }
@@ -52,16 +38,11 @@ const PAYMENT_APPS: PaymentAppInfo[] = [
     id: 'phonepe',
     name: 'PhonePe',
     shortName: 'PhonePe',
-    tagline: 'Pay via PhonePe Bank Transfer / UPI',
-    themeColor: '#5f259f',
-    bgGradient: 'from-[#2e1352] to-[#180f28]',
-    badgeBg: 'bg-[#5f259f]/20 text-[#bf82ff] border-[#5f259f]/40',
-    borderActive: 'border-[#a855f7]',
     instructions: [
-      'Open PhonePe & tap on "To Bank / UPI ID" under Money Transfers.',
-      'Select "Add Bank Account" or "Bank Accounts" tab.',
-      'Paste Account Number: 3758323042 & Recipient: Sumanth Hegde.',
-      'Enter the transfer amount and submit your UPI PIN to finish.',
+      'Open PhonePe and tap "To Bank / UPI ID" under Money Transfers.',
+      'Select "Add Bank Account" or "Bank Accounts".',
+      'Enter Account Number: 3758323042 & Recipient: Sumanth Hegde.',
+      'Enter the amount and authorize with your UPI PIN.',
     ],
     deeplinkPrefix: 'phonepe://pay',
   },
@@ -69,16 +50,11 @@ const PAYMENT_APPS: PaymentAppInfo[] = [
     id: 'gpay',
     name: 'Google Pay',
     shortName: 'GPay',
-    tagline: 'Pay via Google Pay Bank Transfer',
-    themeColor: '#1a73e8',
-    bgGradient: 'from-[#102a54] to-[#0c1626]',
-    badgeBg: 'bg-blue-500/20 text-blue-300 border-blue-500/40',
-    borderActive: 'border-blue-500',
     instructions: [
-      'Open Google Pay (GPay) & tap "Bank transfer" on the home screen.',
-      'Enter Account number: 3758323042 & confirm the account number.',
-      'Enter Recipient name: Sumanth Hegde.',
-      'Enter the amount and authorize the payment securely with your UPI PIN.',
+      'Open Google Pay and tap "Bank transfer".',
+      'Enter Account Number: 3758323042 and confirm.',
+      'Enter Recipient Name: Sumanth Hegde.',
+      'Enter the amount and complete with your UPI PIN.',
     ],
     deeplinkPrefix: 'tez://upi/pay',
   },
@@ -86,16 +62,10 @@ const PAYMENT_APPS: PaymentAppInfo[] = [
     id: 'bhim',
     name: 'BHIM UPI',
     shortName: 'BHIM',
-    tagline: 'Official NPCI BHIM Bank Transfer',
-    themeColor: '#00833f',
-    bgGradient: 'from-[#08381c] to-[#0a1e12]',
-    badgeBg: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40',
-    borderActive: 'border-emerald-500',
     instructions: [
-      'Open BHIM app and select "Send Money" or "Transfer to Account".',
-      'Select "Account + IFSC" or direct account transfer.',
+      'Open BHIM and choose "Send Money" / "Transfer to Account".',
       'Enter Account Number: 3758323042 and Beneficiary: Sumanth Hegde.',
-      'Verify details, enter the amount, and authorize via your BHIM passcode/PIN.',
+      'Verify details, enter the amount, and authorize with your UPI PIN.',
     ],
     deeplinkPrefix: 'bhim://pay',
   },
@@ -103,16 +73,11 @@ const PAYMENT_APPS: PaymentAppInfo[] = [
     id: 'paytm',
     name: 'Paytm UPI',
     shortName: 'Paytm',
-    tagline: 'Pay via Paytm To Bank A/c',
-    themeColor: '#002970',
-    bgGradient: 'from-[#0a2754] to-[#081830]',
-    badgeBg: 'bg-sky-500/20 text-sky-300 border-sky-500/40',
-    borderActive: 'border-sky-400',
     instructions: [
-      'Open Paytm and tap on "To Bank A/c" or "Send Money to Any Bank".',
+      'Open Paytm and tap "To Bank A/c".',
       'Choose "Enter Bank Account Details".',
       'Enter Account: 3758323042 & Account Holder: Sumanth Hegde.',
-      'Proceed to enter the transfer amount and complete the transaction.',
+      'Enter the amount and complete the transfer.',
     ],
     deeplinkPrefix: 'paytmmp://pay',
   },
@@ -125,16 +90,12 @@ export const PremiumModal: React.FC<PremiumModalProps> = ({
   onActivateTier,
   initialSelectedPlan = '999',
 }) => {
-  const normalizePlan = (
-    plan?: string
-  ): '999' | '699' => {
+  const normalizePlan = (plan?: string): '999' | '699' => {
     if (plan === '999' || plan === '599') return '999';
     return '699';
   };
 
-  const [selectedPlan, setSelectedPlan] = useState<'999' | '699'>(
-    normalizePlan(initialSelectedPlan)
-  );
+  const [selectedPlan, setSelectedPlan] = useState<'999' | '699'>(normalizePlan(initialSelectedPlan));
   const [selectedApp, setSelectedApp] = useState<PaymentApp | null>(null);
   const [showAccountNumber, setShowAccountNumber] = useState(false);
   const [copiedField, setCopiedField] = useState<string | null>(null);
@@ -151,32 +112,25 @@ export const PremiumModal: React.FC<PremiumModalProps> = ({
 
   const accountNumber = '3758323042';
   const accountHolder = 'Sumanth Hegde';
-
   const amount = selectedPlan === '999' ? 999 : 699;
   const planLabel =
     selectedPlan === '999'
       ? 'Lifetime Membership (₹999/- with ₹199/yr annual renewal)'
       : '₹699 Expanded Repertoire (24 openings, 8 reserved)';
 
-  // Standard UPI URI
   const upiLink = useMemo(() => {
     const note = encodeURIComponent(`Prof.Chess - ${planLabel}`);
     const name = encodeURIComponent(accountHolder);
     return `upi://pay?pa=${accountNumber}@upi&pn=${name}&am=${amount}&cu=INR&tn=${note}`;
   }, [accountNumber, accountHolder, amount, planLabel]);
 
-  // QR Code Image url via reliable standard API
   const qrCodeUrl = useMemo(() => {
-    return `https://api.qrserver.com/v1/create-qr-code/?size=200x200&format=svg&data=${encodeURIComponent(
-      upiLink
-    )}`;
+    return `https://api.qrserver.com/v1/create-qr-code/?size=200x200&format=svg&data=${encodeURIComponent(upiLink)}`;
   }, [upiLink]);
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        onClose();
-      }
+      if (e.key === 'Escape') onClose();
     };
     if (isOpen) {
       window.addEventListener('keydown', handleKeyDown);
@@ -191,16 +145,13 @@ export const PremiumModal: React.FC<PremiumModalProps> = ({
   const handleCopy = (text: string, fieldName: string) => {
     navigator.clipboard.writeText(text);
     setCopiedField(fieldName);
-    setTimeout(() => {
-      setCopiedField(null);
-    }, 2000);
+    setTimeout(() => setCopiedField(null), 2000);
   };
 
   const handleLaunchApp = (app: PaymentAppInfo) => {
     const intentUrl = `${app.deeplinkPrefix}?pa=${accountNumber}@upi&pn=${encodeURIComponent(
       accountHolder
-    )}&am=${amount}&cu=INR&tn=${encodeURIComponent(`Chess Master ${planLabel}`)}`;
-    
+    )}&am=${amount}&cu=INR&tn=${encodeURIComponent(`Prof.Chess ${planLabel}`)}`;
     window.location.href = intentUrl;
     setTimeout(() => {
       window.location.href = upiLink;
@@ -210,17 +161,12 @@ export const PremiumModal: React.FC<PremiumModalProps> = ({
   const handleVerifyPayment = (e: React.FormEvent) => {
     e.preventDefault();
     if (!transactionId.trim()) return;
-
     setIsActivating(true);
     setTimeout(() => {
       setIsActivating(false);
       setActivationSuccess(true);
-      if (selectedPlan === '999') {
-        onActivateTier('999');
-      } else {
-        onActivateTier('699');
-      }
-    }, 1000);
+      onActivateTier(selectedPlan === '999' ? '999' : '699');
+    }, 800);
   };
 
   if (!isOpen) return null;
@@ -233,263 +179,156 @@ export const PremiumModal: React.FC<PremiumModalProps> = ({
   return (
     <div
       id="premium-modal-backdrop"
-      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-black/80 backdrop-blur-md animate-fadeIn overflow-y-auto"
+      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-black/75 overflow-y-auto"
       onClick={onClose}
     >
       <div
         id="premium-modal-container"
-        className="relative w-full max-w-2xl bg-[#14161f] border border-amber-500/40 rounded-2xl shadow-2xl shadow-amber-950/30 overflow-hidden my-auto"
+        className="relative w-full max-w-2xl bg-[#231a12] border border-[#523e2c] rounded shadow-2xl overflow-hidden my-auto"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Top Accent Gradient */}
-        <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-amber-500 via-yellow-400 to-amber-600" />
-
-        {/* Modal Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-zinc-800/80 bg-gradient-to-r from-[#1b1c26] via-[#161822] to-[#12131a]">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-400 to-yellow-600 text-zinc-950 flex items-center justify-center shadow-lg shadow-amber-500/20 font-bold">
-              <Crown className="w-5 h-5 fill-current" />
-            </div>
+        {/* Header */}
+        <div className="flex items-center justify-between px-5 py-3.5 border-b border-[#3f3022] bg-[#1b140e]">
+          <div className="flex items-center gap-2.5">
+            <Crown className="w-5 h-5 text-[#e6b422]" />
             <div>
-              <div className="flex items-center gap-2">
-                <h2 className="text-lg font-bold text-zinc-100 flex items-center gap-2">
-                  Go Premium Mastery
-                </h2>
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-amber-500/20 text-amber-300 border border-amber-500/40">
-                  SECURE PAYMENT
-                </span>
-              </div>
-              <p className="text-xs text-zinc-400">
-                Choose your membership & pay securely via PhonePe, Google Pay, BHIM, or Paytm
-              </p>
+              <h2 className="text-base font-semibold text-[#fff8eb]">Prof.Chess Membership</h2>
+              <p className="text-[11px] text-[#c7ad8a]">Unlock the complete opening library via UPI</p>
             </div>
           </div>
-
           <button
             id="btn-close-premium-modal"
+            type="button"
             onClick={onClose}
-            className="p-2 rounded-lg text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800 border border-zinc-800 transition-colors"
+            className="p-1.5 rounded text-[#c7ad8a] hover:text-[#fff8eb] hover:bg-[#2e2318] cursor-pointer"
           >
-            <X className="w-5 h-5" />
+            <X className="w-4 h-4" />
           </button>
         </div>
 
-        {/* Active Tier Status & Polite Upgrade Banner */}
+        {/* Active Plan Banner */}
         {currentTier !== 'none' && !activationSuccess && (
-          <div className="mx-6 mt-4 p-3.5 rounded-xl border border-amber-500/40 bg-gradient-to-r from-[#262016] via-[#1a1c25] to-[#14161f] space-y-2">
+          <div className="mx-5 mt-4 p-3 rounded border border-[#e6b422]/50 bg-[#18120c] text-xs space-y-1.5">
             <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <Crown className="w-4 h-4 text-amber-400" />
-                <span className="text-xs font-bold text-zinc-100">
-                  Current Membership:{' '}
-                  {isFullyUnlocked
-                    ? '₹999 Complete Library (Annual renewal ₹199/-)'
-                    : isCompleteTier
-                    ? 'Complete Library Active'
-                    : '₹699 Expanded Repertoire (Annual renewal ₹159/-)'}
-                </span>
-              </div>
-              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
-                ACTIVE
+              <span className="font-semibold text-[#fff8eb]">
+                Active Plan:{' '}
+                {isFullyUnlocked
+                  ? '₹999 Complete Library (Annual renewal ₹199/-)'
+                  : isCompleteTier
+                  ? 'Complete Library Active'
+                  : '₹699 Expanded Repertoire (Annual renewal ₹159/-)'}
               </span>
+              <span className="text-[10px] font-bold uppercase text-[#e6b422]">Active</span>
             </div>
-
             {isExpandedPlan && !isCompleteTier && (
-              <div className="text-xs text-amber-200/90 leading-relaxed bg-black/30 p-2.5 rounded-lg border border-amber-500/20 space-y-2">
-                <p>
-                  <strong>Expanded Repertoire:</strong> Your plan includes 24 openings with all 12 variations each. Eight semi-major openings (four White and four Black) are reserved for the Complete Library.
-                </p>
-                <div className="flex flex-wrap items-center gap-2 pt-1">
-                  <button
-                    type="button"
-                    onClick={() => setSelectedPlan('999')}
-                    className="px-3 py-1 rounded-lg text-xs font-semibold bg-zinc-800 hover:bg-zinc-700 text-zinc-200 border border-zinc-700 cursor-pointer"
-                  >
-                    Upgrade to Complete · ₹999
-                  </button>
-                </div>
+              <div className="flex items-center justify-between gap-2 pt-1">
+                <span className="text-[#c7ad8a]">24 openings unlocked. Upgrade to unlock all 32 openings.</span>
+                <button
+                  type="button"
+                  onClick={() => setSelectedPlan('999')}
+                  className="px-2.5 py-1 rounded bg-[#2e2318] border border-[#e6b422] text-[#fff8eb] text-[11px] font-medium cursor-pointer shrink-0"
+                >
+                  Select ₹999
+                </button>
               </div>
-            )}
-
-            {isCompleteTier && !isFullyUnlocked && (
-              <p className="text-xs text-zinc-300">
-                Complete Library access is active. All 32 openings and all 384 variations are available.
-              </p>
-            )}
-
-            {isFullyUnlocked && (
-              <p className="text-xs text-emerald-300">
-                You have full access to all 32 openings and all 384 variations! Everything is completely unlocked (Annual renewal ₹199/-).
-              </p>
             )}
           </div>
         )}
 
         {activationSuccess ? (
           <div className="p-8 text-center space-y-4">
-            <div className="w-16 h-16 rounded-full bg-emerald-500/20 border border-emerald-500/40 text-emerald-400 flex items-center justify-center mx-auto shadow-lg shadow-emerald-950/40">
-              <CheckCircle2 className="w-10 h-10" />
-            </div>
+            <CheckCircle2 className="w-12 h-12 text-[#e6b422] mx-auto" />
             <div className="space-y-1">
-              <h3 className="text-xl font-bold text-zinc-100">
-                Payment Confirmed & Access Unlocked!
-              </h3>
-              <p className="text-sm text-zinc-300 max-w-md mx-auto">
-                Thank you for your payment to Sumanth Hegde. Your plan ({planLabel}) has been activated successfully!
+              <h3 className="text-lg font-semibold text-[#fff8eb]">Membership Activated</h3>
+              <p className="text-xs text-[#c7ad8a] max-w-md mx-auto">
+                Thank you for your payment to {accountHolder}. Your plan ({planLabel}) is now active.
               </p>
             </div>
-            <div className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-300 text-xs font-semibold">
-              <Award className="w-4 h-4 text-amber-400" />
-              <span>Status: Active & Verified</span>
-            </div>
-            <div className="pt-2">
-              <button
-                id="btn-done-premium"
-                onClick={onClose}
-                className="px-6 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-zinc-950 font-bold text-sm shadow-md transition-all cursor-pointer"
-              >
-                Return to Chess Board
-              </button>
-            </div>
+            <button
+              id="btn-done-premium"
+              type="button"
+              onClick={onClose}
+              className="px-5 py-2 rounded bg-[#e6b422] hover:bg-[#f2c641] text-[#18120c] font-bold text-xs cursor-pointer"
+            >
+              Return to Board
+            </button>
           </div>
         ) : (
-          <div className="p-5 sm:p-6 space-y-6 max-h-[80vh] overflow-y-auto scrollbar-thin scrollbar-thumb-zinc-800">
-            {/* Step 1: Membership Plan Selection */}
-            <div className="space-y-3">
-              <div className="text-xs font-bold uppercase tracking-wider text-zinc-400 flex items-center gap-1.5">
-                <Sparkles className="w-3.5 h-3.5 text-amber-400" />
-                Select Your Plan
+          <div className="p-5 space-y-5 max-h-[78vh] overflow-y-auto">
+            {/* Step 1: Plan Selection */}
+            <div className="space-y-2.5">
+              <div className="text-xs font-semibold uppercase tracking-wider text-[#ebd3a8]">
+                1. Choose Plan
               </div>
-
-              <div className="rounded-lg border border-zinc-700/70 bg-[#111713] px-3 py-2.5 text-xs text-zinc-300">
-                <strong className="text-emerald-300">Free · Explore</strong> · 20 openings are fully open; preview 12 semi-major openings with 8 lines available and 4 reserved in each.
+              <div className="rounded border border-[#3f3022] bg-[#18120c] px-3 py-2 text-xs text-[#c7ad8a]">
+                <strong className="text-[#fff8eb]">Free tier:</strong> 20 openings fully open; 12 semi-major openings have 8 free variations and 4 pro lines each.
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                {/* 999 Lifetime Deal */}
                 <div
                   id="plan-card-999"
                   onClick={() => setSelectedPlan('999')}
-                  className={`relative p-3.5 rounded-xl border cursor-pointer transition-all flex flex-col justify-between ${
+                  className={`p-3.5 rounded border-2 cursor-pointer transition-colors ${
                     selectedPlan === '999'
-                      ? 'bg-gradient-to-b from-[#221f15] via-[#1a1c24] to-[#151720] border-amber-500 shadow-lg shadow-amber-950/30 ring-1 ring-amber-500/50'
-                      : 'bg-[#181a22] border-zinc-800 hover:border-zinc-700 hover:bg-[#1c1e28]'
+                      ? 'bg-[#2e2318] border-[#e6b422]'
+                      : 'bg-[#18120c] border-[#3f3022] hover:border-[#b58863]'
                   }`}
                 >
-                  <div className="absolute -top-2.5 right-2 px-1.5 py-0.5 rounded-full text-[9px] font-extrabold uppercase tracking-wide bg-gradient-to-r from-amber-500 to-yellow-400 text-zinc-950 shadow-sm flex items-center gap-0.5">
-                    <Flame className="w-2.5 h-2.5 fill-current" />
-                    Lifetime Master
-                  </div>
-
-                  <div>
-                    <div className="flex items-center justify-between mb-1.5">
-                      <span className="text-xs font-bold uppercase text-amber-400">
-                        ₹999/- Lifetime
-                      </span>
-                      <div
-                        className={`w-4 h-4 rounded-full border flex items-center justify-center ${
-                          selectedPlan === '999'
-                            ? 'border-amber-400 bg-amber-400 text-black'
-                            : 'border-zinc-600'
-                        }`}
-                      >
-                        {selectedPlan === '999' && <Check className="w-3 h-3 stroke-[3]" />}
-                      </div>
-                    </div>
-
-                    <div className="flex items-baseline gap-1 mb-1.5">
-                      <span className="text-2xl font-black text-zinc-100 font-mono">
-                        ₹999/-
-                      </span>
-                      <span className="text-[10px] text-zinc-400">one-time access</span>
-                    </div>
-
-                    <p className="text-xs font-semibold text-amber-200 leading-snug">
-                      Complete access to all 32 openings and all 384 variations. No library locks.
-                    </p>
-
-                    {/* Annual renewal prompt */}
-                    <div className="mt-2.5 pt-2 border-t border-amber-500/30 text-[11px] bg-amber-500/10 -mx-1.5 px-2 py-1.5 rounded-lg border border-amber-500/30">
-                      <div className="font-bold text-amber-300 flex items-center gap-1">
-                        <span>Annual Renewal: ₹199/- every year</span>
-                      </div>
-                      <p className="text-[10px] text-zinc-300 mt-0.5 leading-tight">
-                        Please renew membership every year for ₹199/- to maintain active cloud updates, engine analysis & lifetime support.
-                      </p>
+                  <div className="flex items-center justify-between mb-1">
+                    <span className="text-xs font-bold uppercase text-[#e6b422]">Complete Library</span>
+                    <div
+                      className={`w-4 h-4 rounded-full border flex items-center justify-center ${
+                        selectedPlan === '999' ? 'border-[#e6b422] bg-[#e6b422] text-[#18120c]' : 'border-[#523e2c]'
+                      }`}
+                    >
+                      {selectedPlan === '999' && <Check className="w-3 h-3 stroke-[3]" />}
                     </div>
                   </div>
+                  <div className="text-2xl font-bold font-mono text-[#fff8eb]">₹999</div>
+                  <p className="mt-1 text-xs text-[#f3e3c8]">
+                    All 32 openings & all 384 variations unlocked.
+                  </p>
+                  <p className="mt-2 pt-2 border-t border-[#3f3022] text-[11px] text-[#c7ad8a]">
+                    Annual renewal: ₹199/year.
+                  </p>
                 </div>
 
-                {/* 699 Plan */}
                 <div
                   id="plan-card-699"
                   onClick={() => setSelectedPlan('699')}
-                  className={`relative p-3.5 rounded-xl border cursor-pointer transition-all flex flex-col justify-between ${
+                  className={`p-3.5 rounded border-2 cursor-pointer transition-colors ${
                     selectedPlan === '699'
-                      ? 'bg-gradient-to-b from-[#221f15] via-[#1a1c24] to-[#151720] border-amber-500 shadow-lg shadow-amber-950/30 ring-1 ring-amber-500/50'
-                      : 'bg-[#181a22] border-zinc-800 hover:border-zinc-700 hover:bg-[#1c1e28]'
+                      ? 'bg-[#2e2318] border-[#c93b32]'
+                      : 'bg-[#18120c] border-[#3f3022] hover:border-[#b58863]'
                   }`}
                 >
-                  <div className="absolute -top-2.5 right-2 px-1.5 py-0.5 rounded-full text-[9px] font-extrabold uppercase tracking-wide bg-zinc-700 text-zinc-200 border border-zinc-600">
-                    3-Year Plan
-                  </div>
-
-                  <div>
-                    <div className="flex items-center justify-between mb-1.5">
-                      <span className="text-xs font-bold uppercase text-zinc-300">
-                        ₹699/- Expanded
-                      </span>
-                      <div
-                        className={`w-4 h-4 rounded-full border flex items-center justify-center ${
-                          selectedPlan === '699'
-                            ? 'border-amber-400 bg-amber-400 text-black'
-                            : 'border-zinc-600'
-                        }`}
-                      >
-                        {selectedPlan === '699' && <Check className="w-3 h-3 stroke-[3]" />}
-                      </div>
-                    </div>
-
-                    <div className="flex items-baseline gap-1 mb-1.5">
-                      <span className="text-2xl font-black text-zinc-100 font-mono">
-                        ₹699/-
-                      </span>
-                      <span className="text-[10px] text-zinc-400">for 3 years</span>
-                    </div>
-
-                    <p className="text-xs font-semibold text-zinc-300 leading-snug">
-                      Full access to 24 openings with every variation unlocked. Eight semi-major openings remain reserved for ₹999 Complete Library.
-                    </p>
-
-                    {/* Annual renewal prompt till completion of 3 years */}
-                    <div className="mt-2.5 pt-2 border-t border-zinc-700/40 text-[11px] bg-zinc-900/90 -mx-1.5 px-2 py-1.5 rounded-lg border border-zinc-700/60">
-                      <div className="font-bold text-yellow-300 flex items-center gap-1">
-                        <span>Yearly Renewal: ₹159/- per year</span>
-                      </div>
-                      <p className="text-[10px] text-zinc-300 mt-0.5 leading-tight">
-                        Please renew the plan every year till the completion of three years of amount ₹159/-.
-                      </p>
+                  <div className="flex items-center justify-between mb-1">
+                    <span className="text-xs font-bold uppercase text-[#ebd3a8]">Expanded (3-Year)</span>
+                    <div
+                      className={`w-4 h-4 rounded-full border flex items-center justify-center ${
+                        selectedPlan === '699' ? 'border-[#c93b32] bg-[#c93b32] text-white' : 'border-[#523e2c]'
+                      }`}
+                    >
+                      {selectedPlan === '699' && <Check className="w-3 h-3 stroke-[3]" />}
                     </div>
                   </div>
+                  <div className="text-2xl font-bold font-mono text-[#fff8eb]">₹699</div>
+                  <p className="mt-1 text-xs text-[#f3e3c8]">
+                    24 openings fully unlocked (8 semi-major openings reserved).
+                  </p>
+                  <p className="mt-2 pt-2 border-t border-[#3f3022] text-[11px] text-[#c7ad8a]">
+                    Yearly renewal: ₹159/year for 3 years.
+                  </p>
                 </div>
-
               </div>
             </div>
 
-            {/* Step 2: Choose Payment App (PhonePe / GPay / BHIM / Paytm) */}
-            <div className="space-y-3">
-              <div className="flex items-center justify-between">
-                <div className="text-xs font-bold uppercase tracking-wider text-zinc-400 flex items-center gap-1.5">
-                  <Smartphone className="w-3.5 h-3.5 text-amber-400" />
-                  Select Payment App to Pay ₹{amount}
-                </div>
-                <span className="text-[11px] text-zinc-500">
-                  Tap your app to view credentials & pay
-                </span>
+            {/* Step 2: Payment App */}
+            <div className="space-y-2.5">
+              <div className="text-xs font-semibold uppercase tracking-wider text-[#ebd3a8]">
+                2. Select Payment App (₹{amount})
               </div>
-
-              {/* App selector buttons */}
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                 {PAYMENT_APPS.map((app) => {
                   const isSelected = selectedApp === app.id;
                   return (
@@ -501,301 +340,179 @@ export const PremiumModal: React.FC<PremiumModalProps> = ({
                         setSelectedApp(app.id);
                         setViewMode('app_details');
                       }}
-                      className={`p-3 rounded-xl border flex flex-col items-center justify-center text-center transition-all ${
+                      className={`p-2.5 rounded border text-center transition-colors cursor-pointer ${
                         isSelected
-                          ? `bg-gradient-to-b ${app.bgGradient} ${app.borderActive} shadow-lg ring-1 ring-amber-400/40`
-                          : 'bg-[#181a24] border-zinc-800 hover:border-zinc-700 hover:bg-[#1f212e]'
+                          ? 'bg-[#2e2318] border-[#e6b422] text-[#fff8eb]'
+                          : 'bg-[#18120c] border-[#3f3022] text-[#c7ad8a] hover:bg-[#2e2318] hover:text-[#fff8eb]'
                       }`}
                     >
-                      {/* App Icon Representation */}
-                      <div className="w-9 h-9 rounded-xl flex items-center justify-center mb-1.5 shadow-sm font-black text-sm text-white relative">
-                        {app.id === 'phonepe' && (
-                          <div className="w-full h-full rounded-xl bg-[#5f259f] flex items-center justify-center text-white font-black text-xs">
-                            पे
-                          </div>
-                        )}
-                        {app.id === 'gpay' && (
-                          <div className="w-full h-full rounded-xl bg-[#1a73e8] flex items-center justify-center text-white font-black text-[11px]">
-                            GPay
-                          </div>
-                        )}
-                        {app.id === 'bhim' && (
-                          <div className="w-full h-full rounded-xl bg-[#00833f] flex items-center justify-center text-white font-black text-[10px]">
-                            BHIM
-                          </div>
-                        )}
-                        {app.id === 'paytm' && (
-                          <div className="w-full h-full rounded-xl bg-[#002970] flex items-center justify-center text-white font-black text-[10px]">
-                            Paytm
-                          </div>
-                        )}
-                      </div>
-
-                      <span className="text-xs font-bold text-zinc-100">{app.name}</span>
-                      <span className="text-[10px] text-zinc-400 mt-0.5">Instant Pay</span>
+                      <div className="text-xs font-semibold">{app.name}</div>
                     </button>
                   );
                 })}
               </div>
             </div>
 
-            {/* Step 3: Payment Credentials in Selected App OR Default App Prompt */}
+            {/* Payment Details */}
             {selectedApp && currentAppObj ? (
               <div
                 id="selected-app-credentials-box"
-                className={`p-4 sm:p-5 rounded-xl border bg-gradient-to-br ${currentAppObj.bgGradient} ${currentAppObj.borderActive} space-y-4 shadow-xl animate-fadeIn`}
+                className="p-4 rounded border border-[#523e2c] bg-[#18120c] space-y-3.5"
               >
-                <div className="flex items-center justify-between pb-3 border-b border-zinc-800/80">
-                  <div className="flex items-center gap-2">
-                    <div className="p-1.5 rounded-lg bg-zinc-900/80 border border-zinc-700 text-zinc-200">
-                      <CreditCard className="w-4 h-4 text-amber-400" />
-                    </div>
-                    <div>
-                      <h3 className="text-sm font-bold text-zinc-100 flex items-center gap-2">
-                        <span>Payment Details for {currentAppObj.name}</span>
-                        <span className={`text-[10px] px-2 py-0.5 rounded-full border ${currentAppObj.badgeBg}`}>
-                          Direct Transfer
-                        </span>
-                      </h3>
-                      <p className="text-[11px] text-zinc-400">
-                        Transfer ₹{amount} to Sumanth Hegde via {currentAppObj.name}
-                      </p>
-                    </div>
+                <div className="flex items-center justify-between pb-2.5 border-b border-[#3f3022]">
+                  <div className="text-xs font-semibold text-[#fff8eb]">
+                    {currentAppObj.name} · Transfer ₹{amount}
                   </div>
-
-                  {/* Toggle between App Details & QR Code */}
-                  <div className="flex items-center gap-1 bg-[#13151c] p-0.5 rounded-lg border border-zinc-800">
+                  <div className="flex items-center gap-1 rounded border border-[#3f3022] bg-[#231a12] p-0.5 text-[11px]">
                     <button
                       type="button"
                       onClick={() => setViewMode('app_details')}
-                      className={`px-2 py-1 rounded text-[11px] font-semibold transition-colors ${
-                        viewMode === 'app_details'
-                          ? 'bg-zinc-800 text-amber-300'
-                          : 'text-zinc-400 hover:text-zinc-200'
+                      className={`px-2 py-0.5 rounded-xs cursor-pointer ${
+                        viewMode === 'app_details' ? 'bg-[#b58863] text-[#18120c] font-bold' : 'text-[#c7ad8a]'
                       }`}
                     >
-                      Credentials
+                      Details
                     </button>
                     <button
                       type="button"
                       onClick={() => setViewMode('qr')}
-                      className={`px-2 py-1 rounded text-[11px] font-semibold transition-colors flex items-center gap-1 ${
-                        viewMode === 'qr'
-                          ? 'bg-zinc-800 text-amber-300'
-                          : 'text-zinc-400 hover:text-zinc-200'
+                      className={`px-2 py-0.5 rounded-xs inline-flex items-center gap-1 cursor-pointer ${
+                        viewMode === 'qr' ? 'bg-[#b58863] text-[#18120c] font-bold' : 'text-[#c7ad8a]'
                       }`}
                     >
-                      <QrCode className="w-3 h-3" />
-                      <span>QR Scan</span>
+                      <QrCode className="w-3 h-3" /> QR
                     </button>
                   </div>
                 </div>
 
                 {viewMode === 'app_details' ? (
                   <>
-                    {/* Protected Account Details Grid */}
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                      {/* Account User Name */}
-                      <div className="p-3 rounded-lg bg-[#111319]/90 border border-zinc-800 flex flex-col justify-between">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                      <div className="p-3 rounded border border-[#3f3022] bg-[#231a12] flex items-center justify-between gap-2">
                         <div>
-                          <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-400">
-                            Recipient / Account User Name
-                          </span>
-                          <div className="text-base font-bold text-zinc-100 mt-0.5">
-                            {accountHolder}
-                          </div>
+                          <div className="text-[10px] uppercase text-[#c7ad8a]">Recipient</div>
+                          <div className="text-sm font-semibold text-[#fff8eb]">{accountHolder}</div>
                         </div>
-                        <div className="pt-2 flex justify-end">
-                          <button
-                            id="btn-copy-account-holder"
-                            type="button"
-                            onClick={() => handleCopy(accountHolder, 'holder')}
-                            className="flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-semibold bg-zinc-800 hover:bg-zinc-700 text-zinc-200 transition-colors"
-                          >
-                            {copiedField === 'holder' ? (
-                              <>
-                                <Check className="w-3 h-3 text-emerald-400" />
-                                <span className="text-emerald-300">Copied!</span>
-                              </>
-                            ) : (
-                              <>
-                                <Copy className="w-3 h-3 text-zinc-400" />
-                                <span>Copy Name</span>
-                              </>
-                            )}
-                          </button>
-                        </div>
+                        <button
+                          id="btn-copy-account-holder"
+                          type="button"
+                          onClick={() => handleCopy(accountHolder, 'holder')}
+                          className="inline-flex items-center gap-1 px-2 py-1 rounded bg-[#18120c] border border-[#3f3022] text-[11px] text-[#f3e3c8] cursor-pointer"
+                        >
+                          {copiedField === 'holder' ? <Check className="w-3 h-3 text-[#e6b422]" /> : <Copy className="w-3 h-3" />}
+                          <span>{copiedField === 'holder' ? 'Copied' : 'Copy'}</span>
+                        </button>
                       </div>
 
-                      {/* Account Number with Eye Reveal and Copy */}
-                      <div className="p-3 rounded-lg bg-[#111319]/90 border border-zinc-800 flex flex-col justify-between">
+                      <div className="p-3 rounded border border-[#3f3022] bg-[#231a12] flex items-center justify-between gap-2">
                         <div>
-                          <div className="flex items-center justify-between">
-                            <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-400">
-                              Payment Account Number
-                            </span>
+                          <div className="flex items-center gap-2 text-[10px] uppercase text-[#c7ad8a]">
+                            <span>Account No.</span>
                             <button
                               type="button"
                               onClick={() => setShowAccountNumber(!showAccountNumber)}
-                              className="text-[10px] text-zinc-400 hover:text-zinc-200 flex items-center gap-1"
+                              className="text-[#e6b422] hover:underline inline-flex items-center gap-0.5 cursor-pointer"
                             >
-                              {showAccountNumber ? (
-                                <>
-                                  <EyeOff className="w-3 h-3" />
-                                  <span>Hide</span>
-                                </>
-                              ) : (
-                                <>
-                                  <Eye className="w-3 h-3" />
-                                  <span>Reveal</span>
-                                </>
-                              )}
+                              {showAccountNumber ? <EyeOff className="w-3 h-3" /> : <Eye className="w-3 h-3" />}
+                              <span>{showAccountNumber ? 'Hide' : 'Show'}</span>
                             </button>
                           </div>
-
-                          <div className="text-base sm:text-lg font-mono font-bold text-amber-300 mt-0.5 tracking-wider">
+                          <div className="text-sm font-mono font-bold text-[#e6b422]">
                             {showAccountNumber ? accountNumber : '•••• •••• ' + accountNumber.slice(-4)}
                           </div>
                         </div>
-
-                        <div className="pt-2 flex justify-end">
-                          <button
-                            id="btn-copy-account-number"
-                            type="button"
-                            onClick={() => handleCopy(accountNumber, 'number')}
-                            className="flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-semibold bg-zinc-800 hover:bg-zinc-700 text-zinc-200 transition-colors"
-                          >
-                            {copiedField === 'number' ? (
-                              <>
-                                <Check className="w-3 h-3 text-emerald-400" />
-                                <span className="text-emerald-300">Copied!</span>
-                              </>
-                            ) : (
-                              <>
-                                <Copy className="w-3 h-3 text-zinc-400" />
-                                <span>Copy Account No.</span>
-                              </>
-                            )}
-                          </button>
-                        </div>
+                        <button
+                          id="btn-copy-account-number"
+                          type="button"
+                          onClick={() => handleCopy(accountNumber, 'number')}
+                          className="inline-flex items-center gap-1 px-2 py-1 rounded bg-[#18120c] border border-[#3f3022] text-[11px] text-[#f3e3c8] cursor-pointer"
+                        >
+                          {copiedField === 'number' ? <Check className="w-3 h-3 text-[#e6b422]" /> : <Copy className="w-3 h-3" />}
+                          <span>{copiedField === 'number' ? 'Copied' : 'Copy'}</span>
+                        </button>
                       </div>
                     </div>
 
-                    {/* Step-by-step transfer guide for chosen app */}
-                    <div className="p-3 rounded-lg bg-[#111319]/80 border border-zinc-800/80 space-y-1.5">
-                      <div className="text-[11px] font-bold uppercase tracking-wider text-amber-400 flex items-center gap-1">
-                        <Zap className="w-3.5 h-3.5 text-amber-400" />
-                        How to Pay in {currentAppObj.name}:
-                      </div>
-                      <ol className="list-decimal list-inside space-y-1 text-xs text-zinc-300">
-                        {currentAppObj.instructions.map((step, idx) => (
-                          <li key={idx} className="leading-relaxed">
-                            <span className="text-zinc-200">{step}</span>
-                          </li>
-                        ))}
-                      </ol>
-                    </div>
+                    <ol className="list-decimal list-inside space-y-1 text-xs text-[#c7ad8a]">
+                      {currentAppObj.instructions.map((step, idx) => (
+                        <li key={idx}>{step}</li>
+                      ))}
+                    </ol>
 
-                    {/* Direct Launch Button */}
-                    <div className="flex flex-col sm:flex-row gap-2 pt-1">
+                    <div className="flex flex-col sm:flex-row gap-2">
                       <button
                         id="btn-launch-selected-app"
                         type="button"
                         onClick={() => handleLaunchApp(currentAppObj)}
-                        className="flex-1 py-2.5 px-4 rounded-xl font-bold text-xs bg-amber-500 hover:bg-amber-400 text-zinc-950 shadow-md transition-all flex items-center justify-center gap-2"
+                        className="flex-1 py-2 px-3 rounded bg-[#e6b422] hover:bg-[#f2c641] text-[#18120c] font-bold text-xs inline-flex items-center justify-center gap-1.5 cursor-pointer"
                       >
-                        <ExternalLink className="w-4 h-4" />
-                        <span>Open {currentAppObj.name} to Pay ₹{amount}</span>
+                        <ExternalLink className="w-3.5 h-3.5" />
+                        <span>Open {currentAppObj.name} (₹{amount})</span>
                       </button>
-
                       <a
                         id="btn-open-any-upi"
                         href={upiLink}
-                        className="py-2.5 px-4 rounded-xl font-bold text-xs bg-zinc-800 hover:bg-zinc-700 text-zinc-200 border border-zinc-700 transition-all flex items-center justify-center gap-1.5"
+                        className="py-2 px-3 rounded border border-[#3f3022] bg-[#231a12] hover:bg-[#2e2318] text-[#f3e3c8] font-medium text-xs inline-flex items-center justify-center"
                       >
-                        <span>Open Any UPI App</span>
+                        Any UPI App
                       </a>
                     </div>
                   </>
                 ) : (
-                  /* QR Code view */
-                  <div className="flex flex-col items-center justify-center p-4 bg-[#111319] rounded-xl border border-zinc-800 text-center space-y-3">
-                    <div className="p-3 bg-white rounded-xl shadow-lg inline-block">
-                      <img
-                        src={qrCodeUrl}
-                        alt={`Scan with ${currentAppObj.name}`}
-                        className="w-44 h-44 object-contain"
-                      />
+                  <div className="flex flex-col items-center p-3 text-center space-y-2">
+                    <div className="p-2.5 bg-white rounded">
+                      <img src={qrCodeUrl} alt={`Scan with ${currentAppObj.name}`} className="w-40 h-40 object-contain" />
                     </div>
-                    <div className="space-y-1">
-                      <div className="text-xs font-bold text-zinc-200">
-                        Scan with {currentAppObj.name}, Google Pay, BHIM, or Paytm
-                      </div>
-                      <p className="text-[11px] text-zinc-400">
-                        Transfer ₹{amount} to Sumanth Hegde (Account: {showAccountNumber ? accountNumber : '••••3042'})
-                      </p>
-                    </div>
+                    <p className="text-[11px] text-[#c7ad8a]">
+                      Scan with {currentAppObj.name} to transfer ₹{amount} to {accountHolder}
+                    </p>
                   </div>
                 )}
               </div>
             ) : (
-              <div className="p-4 rounded-xl border border-dashed border-zinc-800 bg-[#161822]/60 text-center space-y-1.5">
-                <Smartphone className="w-5 h-5 text-amber-400 mx-auto" />
-                <p className="text-xs text-zinc-300 font-medium">
-                  Tap <span className="text-amber-400 font-bold">PhonePe</span>, <span className="text-blue-400 font-bold">Google Pay</span>, <span className="text-emerald-400 font-bold">BHIM</span>, or <span className="text-sky-400 font-bold">Paytm</span> above to view the credentials and launch your payment.
-                </p>
+              <div className="p-3.5 rounded border border-dashed border-[#3f3022] bg-[#18120c] text-center text-xs text-[#c7ad8a] flex items-center justify-center gap-2">
+                <Smartphone className="w-4 h-4 text-[#e6b422]" />
+                <span>Select a payment app above to view transfer details or QR code.</span>
               </div>
             )}
 
-            {/* Step 4: Verification / UTR Reference Form */}
-            <form onSubmit={handleVerifyPayment} className="space-y-3 pt-2">
-              <div className="text-xs font-bold uppercase tracking-wider text-zinc-400 flex items-center gap-1.5">
-                <Lock className="w-3.5 h-3.5 text-emerald-400" />
-                Step 3: Confirm & Activate Membership
+            {/* Step 3: Verify UTR */}
+            <form onSubmit={handleVerifyPayment} className="space-y-2 pt-1">
+              <div className="text-xs font-semibold uppercase tracking-wider text-[#ebd3a8]">
+                3. Enter UTR / Reference ID
               </div>
-
               <div className="flex flex-col sm:flex-row gap-2">
                 <input
                   id="input-transaction-id"
                   type="text"
                   value={transactionId}
                   onChange={(e) => setTransactionId(e.target.value)}
-                  placeholder="Enter UPI UTR / Transaction Reference ID from your app"
-                  className="flex-1 px-3 py-2 text-xs bg-[#111319] border border-zinc-800 rounded-xl text-zinc-100 placeholder-zinc-500 focus:outline-none focus:border-amber-500"
+                  placeholder="Enter UPI UTR / Transaction Reference ID"
+                  className="flex-1 px-3 py-2 text-xs bg-[#140e09] border border-[#3f3022] rounded text-[#fff8eb] placeholder-[#7d664c] focus:outline-none focus:border-[#e6b422]"
                 />
                 <button
                   id="btn-verify-activate"
                   type="submit"
                   disabled={isActivating || !transactionId.trim()}
-                  className="px-5 py-2 rounded-xl text-xs font-bold bg-gradient-to-r from-amber-500 to-yellow-500 hover:from-amber-400 hover:to-yellow-400 disabled:opacity-50 text-zinc-950 shadow-md transition-all flex items-center justify-center gap-1.5 shrink-0 cursor-pointer"
+                  className="px-4 py-2 rounded text-xs font-semibold bg-[#c93b32] hover:bg-[#dc4b41] disabled:opacity-45 text-white shrink-0 cursor-pointer"
                 >
-                  {isActivating ? (
-                    <span>Verifying...</span>
-                  ) : (
-                    <>
-                      <Zap className="w-3.5 h-3.5 fill-current" />
-                      <span>Activate ₹{amount} Plan</span>
-                    </>
-                  )}
+                  {isActivating ? 'Verifying...' : `Activate ₹${amount}`}
                 </button>
               </div>
-              <p className="text-[11px] text-zinc-500">
-                Transfers are linked to Recipient: <span className="text-zinc-400 font-medium">Sumanth Hegde</span> (A/c: 3758323042). Instant validation upon submission.
-              </p>
             </form>
           </div>
         )}
 
-        {/* Modal Footer */}
-        <div className="px-6 py-3 border-t border-zinc-800/80 bg-[#12131a] flex items-center justify-between text-xs text-zinc-400">
-          <div className="flex items-center gap-2">
-            <ShieldCheck className="w-4 h-4 text-emerald-400" />
-            <span>End-to-End Secure Bank & UPI Routing</span>
+        {/* Footer */}
+        <div className="px-5 py-2.5 border-t border-[#3f3022] bg-[#1b140e] flex items-center justify-between text-xs text-[#c7ad8a]">
+          <div className="flex items-center gap-1.5">
+            <ShieldCheck className="w-4 h-4 text-[#e6b422]" />
+            <span>Direct UPI Routing</span>
           </div>
-
           <button
+            type="button"
             onClick={onClose}
-            className="px-4 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-200 transition-colors font-medium text-xs cursor-pointer"
+            className="px-3 py-1 rounded border border-[#3f3022] bg-[#231a12] hover:bg-[#2e2318] text-[#f3e3c8] text-xs cursor-pointer"
           >
             Close
           </button>

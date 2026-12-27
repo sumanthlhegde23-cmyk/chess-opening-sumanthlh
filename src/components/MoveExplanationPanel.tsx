@@ -124,23 +124,23 @@ export const MoveExplanationPanel: React.FC<MoveExplanationPanelProps> = ({
   const renderQualityLabel = (quality?: string) => {
     switch (quality) {
       case 'best':
-        return <span className="text-[11px] font-semibold text-[#629924]">Best move</span>;
+        return <span className="text-[11px] font-semibold text-[#e6b422]">Best move</span>;
       case 'great':
-        return <span className="text-[11px] font-semibold text-[#3893e8]">Great move</span>;
+        return <span className="text-[11px] font-semibold text-[#ebd3a8]">Great move</span>;
       case 'critical':
-        return <span className="text-[11px] font-semibold text-[#d5a84c]">Critical</span>;
+        return <span className="text-[11px] font-semibold text-[#c93b32]">Critical</span>;
       default:
-        return <span className="text-[11px] font-medium text-[#a3a09a]">Book</span>;
+        return <span className="text-[11px] font-medium text-[#c7ad8a]">Book</span>;
     }
   };
 
   return (
     <div
       id="move-explanation-panel"
-      className="flex flex-col h-full bg-[#262421] rounded border border-[#383530] overflow-hidden"
+      className="flex flex-col h-full bg-[#231a12] rounded border border-[#3f3022] overflow-hidden"
     >
       {/* Top Header: Variation Title + Mode / Voice Controls */}
-      <div className="px-3.5 py-2.5 border-b border-[#383530] bg-[#1d1b18] flex items-center justify-between gap-2">
+      <div className="px-3.5 py-2.5 border-b border-[#3f3022] bg-[#1b140e] flex items-center justify-between gap-2">
         <div className="min-w-0">
           <div className="flex items-center gap-2 text-xs text-[#a3a09a]">
             <span className="font-mono font-semibold text-[#eceae6]">{variation.eco}</span>
@@ -160,8 +160,8 @@ export const MoveExplanationPanel: React.FC<MoveExplanationPanelProps> = ({
             title={trainingMode ? 'Switch to Study Mode' : 'Switch to Interactive Practice Mode'}
             className={`px-2.5 py-1 text-xs font-medium rounded border transition-colors flex items-center gap-1.5 cursor-pointer ${
               trainingMode
-                ? 'bg-[#629924] text-white border-[#629924]'
-                : 'bg-[#262421] text-[#bababa] border-[#383530] hover:bg-[#302e2c] hover:text-white'
+                ? 'bg-[#c93b32] text-white border-[#c93b32]'
+                : 'bg-[#231a12] text-[#c7ad8a] border-[#3f3022] hover:bg-[#2e2318] hover:text-white'
             }`}
           >
             <Target className="w-3.5 h-3.5" />
@@ -203,8 +203,8 @@ export const MoveExplanationPanel: React.FC<MoveExplanationPanelProps> = ({
                     onClick={() => onSelectMove(pair.white!.index)}
                     className={`col-span-5 px-3 py-1.5 text-left transition-colors cursor-pointer ${
                       isWhiteActive
-                        ? 'bg-[#3692e7]/25 text-white font-bold'
-                        : 'text-[#eceae6] hover:bg-[#302e2c]'
+                        ? 'bg-[#e6b422]/25 text-white font-bold'
+                        : 'text-[#f3e3c8] hover:bg-[#2e2318]'
                     }`}
                   >
                     {pair.white.notation}
@@ -218,8 +218,8 @@ export const MoveExplanationPanel: React.FC<MoveExplanationPanelProps> = ({
                     onClick={() => onSelectMove(pair.black!.index)}
                     className={`col-span-5 px-3 py-1.5 text-left transition-colors cursor-pointer ${
                       isBlackActive
-                        ? 'bg-[#3692e7]/25 text-white font-bold'
-                        : 'text-[#bababa] hover:bg-[#302e2c] hover:text-white'
+                        ? 'bg-[#e6b422]/25 text-white font-bold'
+                        : 'text-[#c7ad8a] hover:bg-[#2e2318] hover:text-white'
                     }`}
                   >
                     {pair.black.notation}
@@ -407,8 +407,8 @@ export const MoveExplanationPanel: React.FC<MoveExplanationPanelProps> = ({
 
             {/* Why Best / Good */}
             {(analysisTab === 'all' || analysisTab === 'best') && (
-              <div className="p-3 rounded bg-[#1d1b18] border-l-2 border-[#629924] space-y-1">
-                <div className="text-[11px] font-semibold uppercase tracking-wider text-[#629924]">
+              <div className="p-3 rounded bg-[#140e09] border-l-2 border-[#e6b422] space-y-1">
+                <div className="text-[11px] font-semibold uppercase tracking-wider text-[#e6b422]">
                   Why this move works
                 </div>
                 <p className="text-xs sm:text-[13px] text-[#eceae6] leading-relaxed">
@@ -485,8 +485,8 @@ export const MoveExplanationPanel: React.FC<MoveExplanationPanelProps> = ({
 
             {/* Tactical Target */}
             {currentExplanation.tacticalNote && (
-              <div className="p-3 rounded bg-[#1d1b18] border-l-2 border-[#3893e8] space-y-1">
-                <div className="text-[11px] font-semibold uppercase tracking-wider text-[#3893e8]">
+              <div className="p-3 rounded bg-[#140e09] border-l-2 border-[#b58863] space-y-1">
+                <div className="text-[11px] font-semibold uppercase tracking-wider text-[#ebd3a8]">
                   Tactical note
                 </div>
                 <p className="text-xs text-[#bababa] leading-relaxed">{currentExplanation.tacticalNote}</p>

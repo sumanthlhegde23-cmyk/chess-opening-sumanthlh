@@ -32,8 +32,8 @@ export const GrandmasterShowcaseHeader: React.FC<GrandmasterShowcaseHeaderProps>
             onClick={() => onSelectViewMode('repertoire')}
             className={`flex items-center gap-1.5 px-3 py-2 text-xs font-medium border-b-2 transition-colors cursor-pointer ${
               viewMode === 'repertoire'
-                ? 'text-white border-[#629924]'
-                : 'text-[#a3a09a] border-transparent hover:text-white'
+                ? 'text-[#fff8eb] border-[#e6b422]'
+                : 'text-[#c7ad8a] border-transparent hover:text-[#fff8eb]'
             }`}
           >
             <BookOpen className="w-3.5 h-3.5" />
@@ -51,8 +51,8 @@ export const GrandmasterShowcaseHeader: React.FC<GrandmasterShowcaseHeaderProps>
             }}
             className={`flex items-center gap-1.5 px-3 py-2 text-xs font-medium border-b-2 transition-colors cursor-pointer ${
               viewMode === 'grandmaster'
-                ? 'text-white border-[#629924]'
-                : 'text-[#a3a09a] border-transparent hover:text-white'
+                ? 'text-[#fff8eb] border-[#e6b422]'
+                : 'text-[#c7ad8a] border-transparent hover:text-[#fff8eb]'
             }`}
           >
             <Trophy className="w-3.5 h-3.5" />
@@ -91,8 +91,8 @@ export const GrandmasterShowcaseHeader: React.FC<GrandmasterShowcaseHeaderProps>
                 onClick={() => onSelectGame(g.id)}
                 className={`min-w-[210px] max-w-[270px] p-2.5 rounded border text-left transition-colors cursor-pointer shrink-0 ${
                   isSelected
-                    ? 'bg-[#302e2c] border-[#629924]'
-                    : 'bg-[#262421] border-[#383530] hover:bg-[#302e2c]'
+                    ? 'bg-[#2e2318] border-[#e6b422]'
+                    : 'bg-[#231a12] border-[#3f3022] hover:bg-[#2e2318]'
                 }`}
               >
                 <div className="flex items-center justify-between text-[11px] text-[#a3a09a] mb-1">
