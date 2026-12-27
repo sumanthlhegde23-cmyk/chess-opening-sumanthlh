@@ -366,12 +366,12 @@ export const AnalysisBoardScreen: React.FC<AnalysisBoardScreenProps> = ({
   return (
     <div id="analysis-board-screen" className="space-y-5">
       {/* Top Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded border border-[#2f3640] bg-[#1e2228] px-3.5 py-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded border border-[#272e39] bg-[#191d24] px-3.5 py-2.5">
         <div className="flex items-center gap-2.5">
           <button
             type="button"
             onClick={onBackHome}
-            className="rounded border border-[#2f3640] bg-[#16191d] p-1.5 text-slate-400 hover:bg-[#262c34] hover:text-slate-100 transition-colors cursor-pointer"
+            className="rounded border border-[#272e39] bg-[#12151a] p-1.5 text-slate-400 hover:bg-[#212731] hover:text-slate-100 transition-colors cursor-pointer"
             aria-label="Back to home"
           >
             <ArrowLeft className="h-4 w-4" />
@@ -388,7 +388,7 @@ export const AnalysisBoardScreen: React.FC<AnalysisBoardScreenProps> = ({
           <button
             type="button"
             onClick={() => setFlipped((f) => !f)}
-            className="inline-flex items-center gap-1.5 rounded border border-[#2f3640] bg-[#16191d] px-2.5 py-1.5 text-xs font-medium text-slate-200 hover:bg-[#262c34] transition-colors cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded border border-[#272e39] bg-[#12151a] px-2.5 py-1.5 text-xs font-medium text-slate-200 hover:bg-[#212731] transition-colors cursor-pointer"
           >
             <Repeat className="h-3.5 w-3.5 text-teal-400" />
             <span>Flip</span>
@@ -396,7 +396,7 @@ export const AnalysisBoardScreen: React.FC<AnalysisBoardScreenProps> = ({
           <button
             type="button"
             onClick={handleResetBoard}
-            className="inline-flex items-center gap-1.5 rounded border border-[#2f3640] bg-[#16191d] px-2.5 py-1.5 text-xs font-medium text-slate-200 hover:bg-[#262c34] transition-colors cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded border border-[#272e39] bg-[#12151a] px-2.5 py-1.5 text-xs font-medium text-slate-200 hover:bg-[#212731] transition-colors cursor-pointer"
           >
             <RotateCcw className="h-3.5 w-3.5 text-indigo-300" />
             <span>Reset</span>
@@ -404,7 +404,7 @@ export const AnalysisBoardScreen: React.FC<AnalysisBoardScreenProps> = ({
           <button
             type="button"
             onClick={() => handleCopy('fen')}
-            className="inline-flex items-center gap-1 rounded border border-[#2f3640] bg-[#16191d] px-2.5 py-1.5 text-xs font-medium text-slate-400 hover:text-slate-100 hover:bg-[#262c34] transition-colors cursor-pointer"
+            className="inline-flex items-center gap-1 rounded border border-[#272e39] bg-[#12151a] px-2.5 py-1.5 text-xs font-medium text-slate-400 hover:text-slate-100 hover:bg-[#212731] transition-colors cursor-pointer"
           >
             {copiedType === 'fen' ? <Check className="h-3.5 w-3.5 text-teal-400" /> : <Copy className="h-3.5 w-3.5" />}
             <span>FEN</span>
@@ -412,7 +412,7 @@ export const AnalysisBoardScreen: React.FC<AnalysisBoardScreenProps> = ({
           <button
             type="button"
             onClick={() => handleCopy('pgn')}
-            className="inline-flex items-center gap-1 rounded border border-[#2f3640] bg-[#16191d] px-2.5 py-1.5 text-xs font-medium text-slate-400 hover:text-slate-100 hover:bg-[#262c34] transition-colors cursor-pointer"
+            className="inline-flex items-center gap-1 rounded border border-[#272e39] bg-[#12151a] px-2.5 py-1.5 text-xs font-medium text-slate-400 hover:text-slate-100 hover:bg-[#212731] transition-colors cursor-pointer"
           >
             {copiedType === 'pgn' ? <Check className="h-3.5 w-3.5 text-teal-400" /> : <Copy className="h-3.5 w-3.5" />}
             <span>PGN</span>
@@ -427,10 +427,10 @@ export const AnalysisBoardScreen: React.FC<AnalysisBoardScreenProps> = ({
           {/* Vertical Eval Bar */}
           <div
             aria-label={`Stockfish evaluation ${formattedEval}`}
-            className="w-7 sm:w-8 shrink-0 rounded-[3px] border border-[#3c4552] bg-[#13161a] overflow-hidden flex flex-col relative select-none"
+            className="w-7 sm:w-8 shrink-0 rounded-[3px] border border-[#323a46] bg-[#101318] overflow-hidden flex flex-col relative select-none"
           >
             <div
-              className="w-full bg-[#1e2228] transition-[height] duration-300 flex items-start justify-center pt-1.5"
+              className="w-full bg-[#191d24] transition-[height] duration-300 flex items-start justify-center pt-1.5"
               style={{ height: `${100 - whiteBarPct}%` }}
             >
               {whiteBarPct < 50 && (
@@ -444,12 +444,12 @@ export const AnalysisBoardScreen: React.FC<AnalysisBoardScreenProps> = ({
               style={{ height: `${whiteBarPct}%` }}
             >
               {whiteBarPct >= 50 && (
-                <span className="text-[10px] font-mono font-bold text-[#16191d] leading-none">
+                <span className="text-[10px] font-mono font-bold text-[#12151a] leading-none">
                   {formattedEval}
                 </span>
               )}
             </div>
-            <div className="pointer-events-none absolute inset-x-0 top-1/2 h-px bg-[#2f8f91]/60" />
+            <div className="pointer-events-none absolute inset-x-0 top-1/2 h-px bg-[#248277]/60" />
           </div>
 
           {/* Interactive Board */}
@@ -467,9 +467,9 @@ export const AnalysisBoardScreen: React.FC<AnalysisBoardScreenProps> = ({
         </div>
 
         {/* Right: Stockfish 3-Line Evaluation + Move List + Controls */}
-        <div className="lg:col-span-5 flex flex-col rounded border border-[#2f3640] bg-[#1e2228] overflow-hidden">
+        <div className="lg:col-span-5 flex flex-col rounded border border-[#272e39] bg-[#191d24] overflow-hidden">
           {/* Stockfish Engine Header */}
-          <div className="px-3.5 py-2.5 border-b border-[#2f3640] bg-[#1a1e24] flex items-center justify-between gap-2">
+          <div className="px-3.5 py-2.5 border-b border-[#272e39] bg-[#161a21] flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <Cpu className="h-4 w-4 text-teal-400" />
               <span className="text-xs font-semibold text-slate-100">Stockfish 19 NNUE</span>
@@ -488,7 +488,7 @@ export const AnalysisBoardScreen: React.FC<AnalysisBoardScreenProps> = ({
                 aria-label="Number of engine lines"
                 value={multiPvCount}
                 onChange={(e) => setMultiPvCount(Number(e.target.value))}
-                className="rounded border border-[#2f3640] bg-[#13161a] px-1.5 py-0.5 text-[11px] text-slate-200 outline-none"
+                className="rounded border border-[#272e39] bg-[#101318] px-1.5 py-0.5 text-[11px] text-slate-200 outline-none"
               >
                 <option value={2}>2 lines</option>
                 <option value={3}>3 lines</option>
@@ -498,8 +498,8 @@ export const AnalysisBoardScreen: React.FC<AnalysisBoardScreenProps> = ({
                 onClick={() => setEngineEnabled((v) => !v)}
                 className={`px-2 py-0.5 rounded text-[11px] font-semibold transition-colors cursor-pointer ${
                   engineEnabled
-                    ? 'bg-[#2f8f91] text-white'
-                    : 'bg-[#262c34] text-slate-400 border border-[#2f3640]'
+                    ? 'bg-[#248277] text-white'
+                    : 'bg-[#212731] text-slate-400 border border-[#272e39]'
                 }`}
               >
                 {engineEnabled ? 'ON' : 'OFF'}
@@ -508,7 +508,7 @@ export const AnalysisBoardScreen: React.FC<AnalysisBoardScreenProps> = ({
           </div>
 
           {/* MultiPV Engine Lines (2-3 Lines) */}
-          <div className="divide-y divide-[#262c34] bg-[#13161a] border-b border-[#2f3640]">
+          <div className="divide-y divide-[#212731] bg-[#101318] border-b border-[#272e39]">
             {!engineEnabled ? (
               <div className="px-3.5 py-3 text-xs text-slate-500">
                 Engine evaluation paused. Toggle ON to see top Stockfish lines.
@@ -523,13 +523,13 @@ export const AnalysisBoardScreen: React.FC<AnalysisBoardScreenProps> = ({
                     type="button"
                     onClick={() => handlePlayEngineLineMove(line.uci, line.san)}
                     title={`Click to play ${line.san}`}
-                    className="w-full px-3 py-2 flex items-center gap-2.5 text-left hover:bg-[#1e2228] transition-colors cursor-pointer"
+                    className="w-full px-3 py-2 flex items-center gap-2.5 text-left hover:bg-[#191d24] transition-colors cursor-pointer"
                   >
                     <span
                       className={`px-1.5 py-0.5 rounded-xs font-mono text-[11px] font-bold shrink-0 min-w-[46px] text-center ${
                         isWhiteBetter
-                          ? 'bg-[#ebd3a8] text-[#16191d]'
-                          : 'bg-[#262c34] text-slate-200 border border-[#3c4552]'
+                          ? 'bg-[#ebd3a8] text-[#12151a]'
+                          : 'bg-[#212731] text-slate-200 border border-[#323a46]'
                       }`}
                     >
                       {scoreText}
@@ -550,17 +550,17 @@ export const AnalysisBoardScreen: React.FC<AnalysisBoardScreenProps> = ({
           </div>
 
           {/* Two-Column Move List */}
-          <div className="h-56 overflow-y-auto bg-[#16191d] border-b border-[#2f3640]">
+          <div className="h-56 overflow-y-auto bg-[#12151a] border-b border-[#272e39]">
             {movePairs.length === 0 ? (
               <div className="h-full flex flex-col items-center justify-center text-center p-4 text-xs text-slate-500">
                 <p className="text-slate-400 font-medium">No moves played yet</p>
                 <p className="mt-1">Play on the board, click a Stockfish line above, or import a game below.</p>
               </div>
             ) : (
-              <div className="divide-y divide-[#1e2228] font-mono text-xs">
+              <div className="divide-y divide-[#191d24] font-mono text-xs">
                 {movePairs.map((pair) => (
                   <div key={pair.moveNumber} className="grid grid-cols-12 items-center">
-                    <span className="col-span-2 px-2.5 py-1.5 text-[11px] text-slate-500 bg-[#1a1e24] border-r border-[#262c34]">
+                    <span className="col-span-2 px-2.5 py-1.5 text-[11px] text-slate-500 bg-[#161a21] border-r border-[#212731]">
                       {pair.moveNumber}
                     </span>
                     {pair.white ? (
@@ -569,8 +569,8 @@ export const AnalysisBoardScreen: React.FC<AnalysisBoardScreenProps> = ({
                         onClick={() => setCurrentPly(pair.white!.ply)}
                         className={`col-span-5 px-3 py-1.5 text-left transition-colors cursor-pointer ${
                           currentPly === pair.white.ply
-                            ? 'bg-[#3b9a9c]/25 text-slate-100 font-bold'
-                            : 'text-slate-200 hover:bg-[#262c34]'
+                            ? 'bg-[#2a9d8f]/20 text-slate-100 font-bold'
+                            : 'text-slate-200 hover:bg-[#212731]'
                         }`}
                       >
                         {pair.white.san}
@@ -584,8 +584,8 @@ export const AnalysisBoardScreen: React.FC<AnalysisBoardScreenProps> = ({
                         onClick={() => setCurrentPly(pair.black!.ply)}
                         className={`col-span-5 px-3 py-1.5 text-left transition-colors cursor-pointer ${
                           currentPly === pair.black.ply
-                            ? 'bg-[#3b9a9c]/25 text-slate-100 font-bold'
-                            : 'text-slate-400 hover:bg-[#262c34] hover:text-slate-100'
+                            ? 'bg-[#2a9d8f]/20 text-slate-100 font-bold'
+                            : 'text-slate-400 hover:bg-[#212731] hover:text-slate-100'
                         }`}
                       >
                         {pair.black.san}
@@ -600,12 +600,12 @@ export const AnalysisBoardScreen: React.FC<AnalysisBoardScreenProps> = ({
           </div>
 
           {/* Step Controls */}
-          <div className="grid grid-cols-4 divide-x divide-[#2f3640] bg-[#1e2228]">
+          <div className="grid grid-cols-4 divide-x divide-[#272e39] bg-[#191d24]">
             <button
               type="button"
               onClick={() => setCurrentPly(0)}
               disabled={currentPly === 0}
-              className="py-2.5 flex items-center justify-center text-slate-400 hover:bg-[#262c34] hover:text-white disabled:opacity-35 cursor-pointer"
+              className="py-2.5 flex items-center justify-center text-slate-400 hover:bg-[#212731] hover:text-white disabled:opacity-35 cursor-pointer"
               title="Start position"
             >
               <ChevronsLeft className="h-4 w-4" />
@@ -614,7 +614,7 @@ export const AnalysisBoardScreen: React.FC<AnalysisBoardScreenProps> = ({
               type="button"
               onClick={() => setCurrentPly((p) => Math.max(0, p - 1))}
               disabled={currentPly === 0}
-              className="py-2.5 flex items-center justify-center text-slate-400 hover:bg-[#262c34] hover:text-white disabled:opacity-35 cursor-pointer"
+              className="py-2.5 flex items-center justify-center text-slate-400 hover:bg-[#212731] hover:text-white disabled:opacity-35 cursor-pointer"
               title="Previous move"
             >
               <ChevronLeft className="h-4 w-4" />
@@ -623,7 +623,7 @@ export const AnalysisBoardScreen: React.FC<AnalysisBoardScreenProps> = ({
               type="button"
               onClick={() => setCurrentPly((p) => Math.min(moves.length, p + 1))}
               disabled={currentPly >= moves.length}
-              className="py-2.5 flex items-center justify-center text-slate-400 hover:bg-[#262c34] hover:text-white disabled:opacity-35 cursor-pointer"
+              className="py-2.5 flex items-center justify-center text-slate-400 hover:bg-[#212731] hover:text-white disabled:opacity-35 cursor-pointer"
               title="Next move"
             >
               <ChevronRight className="h-4 w-4" />
@@ -632,7 +632,7 @@ export const AnalysisBoardScreen: React.FC<AnalysisBoardScreenProps> = ({
               type="button"
               onClick={() => setCurrentPly(moves.length)}
               disabled={currentPly >= moves.length}
-              className="py-2.5 flex items-center justify-center text-slate-400 hover:bg-[#262c34] hover:text-white disabled:opacity-35 cursor-pointer"
+              className="py-2.5 flex items-center justify-center text-slate-400 hover:bg-[#212731] hover:text-white disabled:opacity-35 cursor-pointer"
               title="Final move"
             >
               <ChevronsRight className="h-4 w-4" />
@@ -644,9 +644,9 @@ export const AnalysisBoardScreen: React.FC<AnalysisBoardScreenProps> = ({
       {/* Below Board: Game Import & Analysis Options (PGN, FEN, Screenshot, Video) */}
       <section
         aria-label="Import game or position for analysis"
-        className="rounded border border-[#2f3640] bg-[#1e2228] overflow-hidden"
+        className="rounded border border-[#272e39] bg-[#191d24] overflow-hidden"
       >
-        <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 border-b border-[#2f3640] bg-[#1a1e24]">
+        <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 border-b border-[#272e39] bg-[#161a21]">
           <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-200">
             Analyze Your Game or Position
           </h2>
@@ -668,8 +668,8 @@ export const AnalysisBoardScreen: React.FC<AnalysisBoardScreenProps> = ({
                   onClick={() => setImportMode(tab.id)}
                   className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-medium transition-colors cursor-pointer border ${
                     active
-                      ? 'bg-[#262c34] text-slate-100 border-[#3b9a9c]'
-                      : 'bg-transparent text-slate-400 border-transparent hover:bg-[#262c34] hover:text-slate-100'
+                      ? 'bg-[#212731] text-slate-100 border-[#2a9d8f]'
+                      : 'bg-transparent text-slate-400 border-transparent hover:bg-[#212731] hover:text-slate-100'
                   }`}
                 >
                   <Icon className="h-3.5 w-3.5 text-teal-400" />
@@ -688,7 +688,7 @@ export const AnalysisBoardScreen: React.FC<AnalysisBoardScreenProps> = ({
                 onChange={(e) => setPgnInput(e.target.value)}
                 rows={4}
                 placeholder="Paste PGN or move list here (e.g. 1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 4. Ba4 Nf6)..."
-                className="w-full rounded border border-[#2f3640] bg-[#13161a] p-3 font-mono text-xs text-slate-200 outline-none placeholder:text-slate-500 focus:border-[#3b9a9c]"
+                className="w-full rounded border border-[#272e39] bg-[#101318] p-3 font-mono text-xs text-slate-200 outline-none placeholder:text-slate-500 focus:border-[#2a9d8f]"
               />
               {pgnError && (
                 <div className="flex items-center gap-2 text-xs text-[#f87171]">
@@ -700,7 +700,7 @@ export const AnalysisBoardScreen: React.FC<AnalysisBoardScreenProps> = ({
                 <button
                   type="button"
                   onClick={() => loadPgnIntoBoard(pgnInput, false)}
-                  className="inline-flex items-center gap-1.5 rounded bg-[#2f8f91] hover:bg-[#3aa4a6] px-4 py-2 text-xs font-semibold text-white transition-colors cursor-pointer"
+                  className="inline-flex items-center gap-1.5 rounded bg-[#248277] hover:bg-[#2b9a8d] px-4 py-2 text-xs font-semibold text-white transition-colors cursor-pointer"
                 >
                   <Play className="h-3.5 w-3.5 fill-current" />
                   <span>Load on Analysis Board</span>
@@ -708,7 +708,7 @@ export const AnalysisBoardScreen: React.FC<AnalysisBoardScreenProps> = ({
                 <button
                   type="button"
                   onClick={() => loadPgnIntoBoard(pgnInput, true)}
-                  className="inline-flex items-center gap-1.5 rounded bg-[#2f8f91] hover:bg-[#3aa4a6] px-4 py-2 text-xs font-semibold text-white transition-colors cursor-pointer"
+                  className="inline-flex items-center gap-1.5 rounded bg-[#248277] hover:bg-[#2b9a8d] px-4 py-2 text-xs font-semibold text-white transition-colors cursor-pointer"
                 >
                   <Cpu className="h-3.5 w-3.5" />
                   <span>Run Full Accuracy & Blunder Report</span>
@@ -733,7 +733,7 @@ export const AnalysisBoardScreen: React.FC<AnalysisBoardScreenProps> = ({
                 type="button"
                 disabled={screenshotLoading}
                 onClick={() => screenshotInputRef.current?.click()}
-                className="inline-flex items-center gap-2 rounded border border-[#3b9a9c] bg-[#262c34] hover:bg-[#2f3742] px-4 py-2.5 text-xs font-semibold text-slate-100 transition-colors cursor-pointer disabled:opacity-50"
+                className="inline-flex items-center gap-2 rounded border border-[#2a9d8f] bg-[#212731] hover:bg-[#2f3742] px-4 py-2.5 text-xs font-semibold text-slate-100 transition-colors cursor-pointer disabled:opacity-50"
               >
                 {screenshotLoading ? (
                   <Loader2 className="h-4 w-4 animate-spin text-teal-400" />
@@ -771,7 +771,7 @@ export const AnalysisBoardScreen: React.FC<AnalysisBoardScreenProps> = ({
                   type="button"
                   disabled={videoLoading}
                   onClick={() => videoInputRef.current?.click()}
-                  className="inline-flex items-center justify-center gap-2 rounded border border-[#3b9a9c] bg-[#262c34] hover:bg-[#2f3742] px-4 py-2 text-xs font-semibold text-slate-100 transition-colors cursor-pointer disabled:opacity-50 shrink-0"
+                  className="inline-flex items-center justify-center gap-2 rounded border border-[#2a9d8f] bg-[#212731] hover:bg-[#2f3742] px-4 py-2 text-xs font-semibold text-slate-100 transition-colors cursor-pointer disabled:opacity-50 shrink-0"
                 >
                   {videoLoading ? <Loader2 className="h-4 w-4 animate-spin text-teal-400" /> : <Upload className="h-4 w-4 text-teal-400" />}
                   <span>Upload Video File</span>
@@ -784,14 +784,14 @@ export const AnalysisBoardScreen: React.FC<AnalysisBoardScreenProps> = ({
                       value={videoUrlInput}
                       onChange={(e) => setVideoUrlInput(e.target.value)}
                       placeholder="Or paste chess video URL..."
-                      className="w-full rounded border border-[#2f3640] bg-[#13161a] py-2 pl-8 pr-3 text-xs text-slate-200 outline-none placeholder:text-slate-500 focus:border-[#3b9a9c]"
+                      className="w-full rounded border border-[#272e39] bg-[#101318] py-2 pl-8 pr-3 text-xs text-slate-200 outline-none placeholder:text-slate-500 focus:border-[#2a9d8f]"
                     />
                   </div>
                   <button
                     type="button"
                     disabled={videoLoading}
                     onClick={handleVideoUrlAnalyze}
-                    className="rounded bg-[#2f8f91] hover:bg-[#3aa4a6] px-3.5 py-2 text-xs font-semibold text-white transition-colors cursor-pointer disabled:opacity-50 shrink-0"
+                    className="rounded bg-[#248277] hover:bg-[#2b9a8d] px-3.5 py-2 text-xs font-semibold text-white transition-colors cursor-pointer disabled:opacity-50 shrink-0"
                   >
                     Analyze URL
                   </button>
@@ -820,12 +820,12 @@ export const AnalysisBoardScreen: React.FC<AnalysisBoardScreenProps> = ({
                   value={fenInput}
                   onChange={(e) => setFenInput(e.target.value)}
                   placeholder="Paste FEN string (e.g. r1bqkbnr/pppp1ppp/2n5/1B2p3/4P3/5N2/PPPP1PPP/RNBQK2R b KQkq - 3 3)"
-                  className="flex-1 rounded border border-[#2f3640] bg-[#13161a] px-3 py-2 font-mono text-xs text-slate-200 outline-none placeholder:text-slate-500 focus:border-[#3b9a9c]"
+                  className="flex-1 rounded border border-[#272e39] bg-[#101318] px-3 py-2 font-mono text-xs text-slate-200 outline-none placeholder:text-slate-500 focus:border-[#2a9d8f]"
                 />
                 <button
                   type="button"
                   onClick={handleLoadFen}
-                  className="rounded bg-[#2f8f91] hover:bg-[#3aa4a6] px-4 py-2 text-xs font-semibold text-white transition-colors cursor-pointer shrink-0"
+                  className="rounded bg-[#248277] hover:bg-[#2b9a8d] px-4 py-2 text-xs font-semibold text-white transition-colors cursor-pointer shrink-0"
                 >
                   Load FEN
                 </button>
@@ -843,7 +843,7 @@ export const AnalysisBoardScreen: React.FC<AnalysisBoardScreenProps> = ({
 
       {/* Full PGN Move-by-Move Classification Report (when user runs full report) */}
       {activeFullPgn && (
-        <div className="rounded border border-[#2f3640] bg-[#1e2228] p-3">
+        <div className="rounded border border-[#272e39] bg-[#191d24] p-3">
           <PgnAnalysisPanel
             boardTheme={boardTheme}
             initialPgn={activeFullPgn}

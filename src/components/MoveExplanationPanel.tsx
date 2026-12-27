@@ -137,10 +137,10 @@ export const MoveExplanationPanel: React.FC<MoveExplanationPanelProps> = ({
   return (
     <div
       id="move-explanation-panel"
-      className="flex flex-col h-full bg-[#1e2228] rounded border border-[#2f3640] overflow-hidden"
+      className="flex flex-col h-full bg-[#191d24] rounded border border-[#272e39] overflow-hidden"
     >
       {/* Top Header: Variation Title + Mode / Voice Controls */}
-      <div className="px-3.5 py-2.5 border-b border-[#2f3640] bg-[#1a1e24] flex items-center justify-between gap-2">
+      <div className="px-3.5 py-2.5 border-b border-[#272e39] bg-[#161a21] flex items-center justify-between gap-2">
         <div className="min-w-0">
           <div className="flex items-center gap-2 text-xs text-[#a3a09a]">
             <span className="font-mono font-semibold text-[#eceae6]">{variation.eco}</span>
@@ -160,8 +160,8 @@ export const MoveExplanationPanel: React.FC<MoveExplanationPanelProps> = ({
             title={trainingMode ? 'Switch to Study Mode' : 'Switch to Interactive Practice Mode'}
             className={`px-2.5 py-1 text-xs font-medium rounded border transition-colors flex items-center gap-1.5 cursor-pointer ${
               trainingMode
-                ? 'bg-[#2f8f91] text-white border-[#6b85ad]'
-                : 'bg-[#1e2228] text-slate-400 border-[#2f3640] hover:bg-[#262c34] hover:text-white'
+                ? 'bg-[#248277] text-white border-[#c9a66b]'
+                : 'bg-[#191d24] text-slate-400 border-[#272e39] hover:bg-[#212731] hover:text-white'
             }`}
           >
             <Target className="w-3.5 h-3.5" />
@@ -203,8 +203,8 @@ export const MoveExplanationPanel: React.FC<MoveExplanationPanelProps> = ({
                     onClick={() => onSelectMove(pair.white!.index)}
                     className={`col-span-5 px-3 py-1.5 text-left transition-colors cursor-pointer ${
                       isWhiteActive
-                        ? 'bg-[#3b9a9c]/25 text-white font-bold'
-                        : 'text-slate-200 hover:bg-[#262c34]'
+                        ? 'bg-[#2a9d8f]/20 text-white font-bold'
+                        : 'text-slate-200 hover:bg-[#212731]'
                     }`}
                   >
                     {pair.white.notation}
@@ -218,8 +218,8 @@ export const MoveExplanationPanel: React.FC<MoveExplanationPanelProps> = ({
                     onClick={() => onSelectMove(pair.black!.index)}
                     className={`col-span-5 px-3 py-1.5 text-left transition-colors cursor-pointer ${
                       isBlackActive
-                        ? 'bg-[#3b9a9c]/25 text-white font-bold'
-                        : 'text-slate-400 hover:bg-[#262c34] hover:text-white'
+                        ? 'bg-[#2a9d8f]/20 text-white font-bold'
+                        : 'text-slate-400 hover:bg-[#212731] hover:text-white'
                     }`}
                   >
                     {pair.black.notation}
@@ -407,7 +407,7 @@ export const MoveExplanationPanel: React.FC<MoveExplanationPanelProps> = ({
 
             {/* Why Best / Good */}
             {(analysisTab === 'all' || analysisTab === 'best') && (
-              <div className="p-3 rounded bg-[#13161a] border-l-2 border-[#3b9a9c] space-y-1">
+              <div className="p-3 rounded bg-[#101318] border-l-2 border-[#2a9d8f] space-y-1">
                 <div className="text-[11px] font-semibold uppercase tracking-wider text-teal-400">
                   Why this move works
                 </div>
@@ -485,7 +485,7 @@ export const MoveExplanationPanel: React.FC<MoveExplanationPanelProps> = ({
 
             {/* Tactical Target */}
             {currentExplanation.tacticalNote && (
-              <div className="p-3 rounded bg-[#13161a] border-l-2 border-[#3b9a9c] space-y-1">
+              <div className="p-3 rounded bg-[#101318] border-l-2 border-[#2a9d8f] space-y-1">
                 <div className="text-[11px] font-semibold uppercase tracking-wider text-teal-300">
                   Tactical note
                 </div>

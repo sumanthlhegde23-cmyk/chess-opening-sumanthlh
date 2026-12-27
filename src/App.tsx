@@ -1165,20 +1165,22 @@ export default function App() {
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
             {/* Left / Center Maple Wood Lobby Column */}
             <div className="lg:col-span-8 space-y-5">
-              {/* Maple Wood Quick Launch Grid (Red & Yellow Outlines) */}
+              {/* Quick Launch Grid (Classy Architectural Tiles — Same 2x2 Layout) */}
               <section id="home-opening-library" aria-label="Quick actions" className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                 <button
                   id="home-see-all-openings-btn"
                   type="button"
                   onClick={() => navigateToScreen('openings')}
-                  className="group flex flex-col justify-between rounded border-2 border-[#3b9a9c]/65 bg-[#1e2228] p-5 text-left transition-colors hover:bg-[#262c34] hover:border-[#4cb0b2] cursor-pointer min-h-[122px]"
+                  className="klassy-tile group flex flex-col justify-between rounded-lg border border-[#272e39] bg-[#191d24] p-5 text-left hover:bg-[#1f252e] hover:border-[#2a9d8f]/70 cursor-pointer min-h-[122px]"
                 >
                   <div className="flex items-center justify-between">
-                    <span className="text-[11px] font-semibold uppercase tracking-wider text-teal-300">Repertoire</span>
-                    <BookOpen className="h-4 w-4 text-teal-400" />
+                    <span className="text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-400">Repertoire</span>
+                    <span className="flex h-7 w-7 items-center justify-center rounded-md bg-[#2a9d8f]/12 text-teal-400">
+                      <BookOpen className="h-4 w-4" />
+                    </span>
                   </div>
                   <div className="mt-3">
-                    <div className="text-lg font-semibold text-slate-100">Opening Explorer</div>
+                    <div className="text-[17px] font-semibold tracking-[-0.015em] text-slate-100">Opening Explorer</div>
                     <div className="mt-0.5 text-xs text-slate-400">32 White & Black openings · 384 variations</div>
                   </div>
                 </button>
@@ -1187,14 +1189,16 @@ export default function App() {
                   type="button"
                   id="home-practice-mode-btn"
                   onClick={openPractice}
-                  className="group flex flex-col justify-between rounded border-2 border-[#6b85ad]/65 bg-[#1e2228] p-5 text-left transition-colors hover:bg-[#262c34] hover:border-[#7f9bc4] cursor-pointer min-h-[122px]"
+                  className="klassy-tile group flex flex-col justify-between rounded-lg border border-[#272e39] bg-[#191d24] p-5 text-left hover:bg-[#1f252e] hover:border-[#c9a66b]/70 cursor-pointer min-h-[122px]"
                 >
                   <div className="flex items-center justify-between">
-                    <span className="text-[11px] font-semibold uppercase tracking-wider text-teal-300">Engine & Tactics</span>
-                    <Cpu className="h-4 w-4 text-indigo-300" />
+                    <span className="text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-400">Engine & Tactics</span>
+                    <span className="flex h-7 w-7 items-center justify-center rounded-md bg-[#c9a66b]/12 text-amber-300">
+                      <Cpu className="h-4 w-4" />
+                    </span>
                   </div>
                   <div className="mt-3">
-                    <div className="text-lg font-semibold text-slate-100">Practice vs Stockfish</div>
+                    <div className="text-[17px] font-semibold tracking-[-0.015em] text-slate-100">Practice vs Stockfish</div>
                     <div className="mt-0.5 text-xs text-slate-400">Levels 1–18, Solo Chess & opening puzzles</div>
                   </div>
                 </button>
@@ -1203,14 +1207,16 @@ export default function App() {
                   type="button"
                   id="home-play-online-btn"
                   onClick={() => setIsOnlineChessGameOpen(true)}
-                  className="group flex flex-col justify-between rounded border-2 border-[#6b85ad]/65 bg-[#1e2228] p-5 text-left transition-colors hover:bg-[#262c34] hover:border-[#7f9bc4] cursor-pointer min-h-[122px]"
+                  className="klassy-tile group flex flex-col justify-between rounded-lg border border-[#272e39] bg-[#191d24] p-5 text-left hover:bg-[#1f252e] hover:border-[#c9a66b]/70 cursor-pointer min-h-[122px]"
                 >
                   <div className="flex items-center justify-between">
-                    <span className="text-[11px] font-semibold uppercase tracking-wider text-teal-300">Live Match</span>
-                    <Swords className="h-4 w-4 text-indigo-300" />
+                    <span className="text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-400">Live Match</span>
+                    <span className="flex h-7 w-7 items-center justify-center rounded-md bg-[#c9a66b]/12 text-amber-300">
+                      <Swords className="h-4 w-4" />
+                    </span>
                   </div>
                   <div className="mt-3">
-                    <div className="text-lg font-semibold text-slate-100">Play Online</div>
+                    <div className="text-[17px] font-semibold tracking-[-0.015em] text-slate-100">Play Online</div>
                     <div className="mt-0.5 text-xs text-slate-400">Peer-to-peer live games with clock & review</div>
                   </div>
                 </button>
@@ -1218,32 +1224,34 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => navigateToScreen('study')}
-                  className="group flex flex-col justify-between rounded border-2 border-[#3b9a9c]/65 bg-[#1e2228] p-5 text-left transition-colors hover:bg-[#262c34] hover:border-[#4cb0b2] cursor-pointer min-h-[122px]"
+                  className="klassy-tile group flex flex-col justify-between rounded-lg border border-[#272e39] bg-[#191d24] p-5 text-left hover:bg-[#1f252e] hover:border-[#2a9d8f]/70 cursor-pointer min-h-[122px]"
                 >
                   <div className="flex items-center justify-between">
-                    <span className="text-[11px] font-semibold uppercase tracking-wider text-teal-300">Continue Opening</span>
-                    <ChevronRight className="h-4 w-4 text-teal-400 group-hover:translate-x-0.5 transition-transform" />
+                    <span className="text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-400">Continue Opening</span>
+                    <span className="flex h-7 w-7 items-center justify-center rounded-md bg-[#2a9d8f]/12 text-teal-400">
+                      <ChevronRight className="h-4 w-4 group-hover:translate-x-0.5 transition-transform" />
+                    </span>
                   </div>
                   <div className="mt-3">
-                    <div className="text-lg font-semibold text-slate-100 truncate">{currentOpening.name}</div>
+                    <div className="text-[17px] font-semibold tracking-[-0.015em] text-slate-100 truncate">{currentOpening.name}</div>
                     <div className="mt-0.5 text-xs text-slate-400 truncate">{currentVariation.name} · {currentOpening.ecoCode}</div>
                   </div>
                 </button>
               </section>
 
-              {/* Quick-Access Openings Table (Maple Wood Surface) */}
-              <section aria-label="Popular openings" className="rounded border border-[#2f3640] bg-[#1e2228] overflow-hidden">
-                <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 border-b border-[#2f3640] bg-[#1a1e24]">
+              {/* Quick-Access Openings Table */}
+              <section aria-label="Popular openings" className="klassy-card rounded-lg border border-[#272e39] bg-[#191d24] overflow-hidden">
+                <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 border-b border-[#272e39] bg-[#161a21]">
                   <div className="flex items-center gap-3">
                     <h2 className="text-xs font-semibold uppercase tracking-wider text-teal-300">Quick-Start Openings</h2>
-                    <div className="flex items-center rounded bg-[#1e2228] border border-[#2f3640] p-0.5 text-[11px]">
+                    <div className="flex items-center rounded bg-[#191d24] border border-[#272e39] p-0.5 text-[11px]">
                       {(['all', 'white', 'black'] as const).map((f) => (
                         <button
                           key={f}
                           type="button"
                           onClick={() => setHomeSideFilter(f)}
                           className={`px-2 py-0.5 rounded-xs capitalize transition-colors cursor-pointer ${
-                            homeSideFilter === f ? 'bg-[#2f8f91] text-white font-bold' : 'text-slate-400 hover:text-slate-100'
+                            homeSideFilter === f ? 'bg-[#248277] text-white font-bold' : 'text-slate-400 hover:text-slate-100'
                           }`}
                         >
                           {f}
@@ -1260,7 +1268,7 @@ export default function App() {
                   </button>
                 </div>
 
-                <div className="divide-y divide-[#262c34]">
+                <div className="divide-y divide-[#212731]">
                   {openings
                     .filter((o) => homeSideFilter === 'all' || o.side === homeSideFilter)
                     .slice(0, 8)
@@ -1271,14 +1279,14 @@ export default function App() {
                           key={opening.id}
                           type="button"
                           onClick={() => handleSelectOpening(opening.id)}
-                          className="w-full flex items-center justify-between gap-3 px-4 py-2.5 text-left hover:bg-[#262c34] transition-colors cursor-pointer"
+                          className="w-full flex items-center justify-between gap-3 px-4 py-2.5 text-left hover:bg-[#212731] transition-colors cursor-pointer"
                         >
                           <div className="flex items-center gap-3 min-w-0">
                             <span
                               className={`w-2.5 h-2.5 rounded-full shrink-0 border ${
                                 opening.side === 'white'
                                   ? 'bg-[#ebd3a8] border-[#c7ad8a]'
-                                  : 'bg-[#16191d] border-[#3b9a9c]'
+                                  : 'bg-[#12151a] border-[#2a9d8f]'
                               }`}
                               title={opening.side === 'white' ? 'White opening' : 'Black defense'}
                             />
@@ -1297,12 +1305,12 @@ export default function App() {
               </section>
             </div>
 
-            {/* Right Sidebar: Maple Wood Analysis Board Launcher & Player Summary */}
+            {/* Right Sidebar: Analysis Board Launcher & Player Summary */}
             <aside className="lg:col-span-4 space-y-4">
-              <div className="rounded border-2 border-[#3b9a9c]/50 bg-[#1e2228] p-3.5 space-y-3">
+              <div className="klassy-card rounded-lg border border-[#272e39] bg-[#191d24] p-3.5 space-y-3">
                 <div className="flex items-center justify-between text-xs">
-                  <span className="font-semibold text-teal-300">Stockfish Analysis Board</span>
-                  <span className="font-mono text-[11px] text-teal-400">MultiPV 3</span>
+                  <span className="font-semibold tracking-[-0.01em] text-slate-100">Stockfish Analysis Board</span>
+                  <span className="font-mono text-[11px] text-amber-300">MultiPV 3</span>
                 </div>
                 <div
                   onClick={() => navigateToScreen('analysis')}
@@ -1319,7 +1327,7 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => navigateToScreen('analysis')}
-                  className="w-full py-2.5 rounded bg-[#2f8f91] hover:bg-[#3aa4a6] text-white text-xs font-semibold transition-colors cursor-pointer"
+                  className="w-full py-2.5 rounded-md bg-[#248277] hover:bg-[#2b9a8d] text-white text-xs font-semibold tracking-wide transition-colors cursor-pointer"
                 >
                   Open Analysis Board
                 </button>
@@ -1328,17 +1336,17 @@ export default function App() {
                 </p>
               </div>
 
-              <div className="rounded border border-[#2f3640] bg-[#1e2228] p-3.5 flex items-center justify-between text-xs">
+              <div className="klassy-card rounded-lg border border-[#272e39] bg-[#191d24] p-3.5 flex items-center justify-between text-xs tabular-nums">
                 <div>
                   <div className="text-slate-400">Completed</div>
                   <div className="text-base font-semibold text-slate-100 mt-0.5">{completedVariationIds.length}</div>
                 </div>
-                <div className="h-8 w-px bg-[#2f3640]" />
+                <div className="h-8 w-px bg-[#272e39]" />
                 <div>
                   <div className="text-slate-400">Streak</div>
-                  <div className="text-base font-semibold text-teal-400 mt-0.5">{userProfile.currentStreak}d</div>
+                  <div className="text-base font-semibold text-amber-300 mt-0.5">{userProfile.currentStreak}d</div>
                 </div>
-                <div className="h-8 w-px bg-[#2f3640]" />
+                <div className="h-8 w-px bg-[#272e39]" />
                 <div>
                   <div className="text-slate-400">Points</div>
                   <div className="text-base font-semibold text-teal-300 mt-0.5">{userProfile.totalPoints}</div>

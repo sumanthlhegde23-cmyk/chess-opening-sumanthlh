@@ -2433,22 +2433,22 @@ export const PracticeModeModal: React.FC<PracticeModeModalProps> = ({
       id="practice-mode-modal-backdrop"
       className={`fixed inset-0 z-50 flex items-center justify-center ${
         isEngineBoardFullscreen
-          ? 'overflow-hidden bg-[#13161a]/95 p-1 sm:p-3'
+          ? 'overflow-hidden bg-[#101318]/95 p-1 sm:p-3'
           : 'overflow-y-auto bg-black/75 p-2 sm:p-4'
       }`}
       onClick={onClose}
     >
       <div
         id="practice-mode-container"
-        className={`relative flex flex-col overflow-hidden bg-[#1e2228] shadow-2xl ${
+        className={`relative flex flex-col overflow-hidden bg-[#191d24] shadow-2xl ${
           isEngineBoardFullscreen
-            ? 'h-[100dvh] max-h-[100dvh] w-full max-w-4xl rounded border border-[#3c4552]'
-            : 'my-auto max-h-[92vh] w-full max-w-4xl rounded border border-[#3c4552]'
+            ? 'h-[100dvh] max-h-[100dvh] w-full max-w-4xl rounded border border-[#323a46]'
+            : 'my-auto max-h-[92vh] w-full max-w-4xl rounded border border-[#323a46]'
         }`}
         onClick={(e) => e.stopPropagation()}
       >
         {/* Modal Top Header */}
-        <div id="practice-mode-header" className={`flex shrink-0 items-center justify-between border-b border-[#2f3640] bg-[#1a1e24] ${isEngineBoardFullscreen ? 'px-3 py-2' : 'px-5 py-3'}`}>
+        <div id="practice-mode-header" className={`flex shrink-0 items-center justify-between border-b border-[#272e39] bg-[#161a21] ${isEngineBoardFullscreen ? 'px-3 py-2' : 'px-5 py-3'}`}>
           <div className="flex items-center gap-2.5">
             <Cpu className="w-5 h-5 text-teal-400 shrink-0" />
             <div>
@@ -2457,7 +2457,7 @@ export const PracticeModeModal: React.FC<PracticeModeModalProps> = ({
                   Practice Mode
                 </h2>
                 {activeTab === 'play_engine' && engineGameStarted && (
-                  <div className="flex items-center gap-1.5 px-2 py-0.5 rounded text-[11px] font-semibold bg-[#262c34] text-teal-400 border border-[#3c4552]">
+                  <div className="flex items-center gap-1.5 px-2 py-0.5 rounded text-[11px] font-semibold bg-[#212731] text-teal-400 border border-[#323a46]">
                     <span>Stockfish Level {engineLevel}</span>
                     <span className="text-slate-400 font-mono">({getEloForLevel(engineLevel).elo})</span>
                   </div>
@@ -2483,7 +2483,7 @@ export const PracticeModeModal: React.FC<PracticeModeModalProps> = ({
                 id="btn-flip-practice-board"
                 onClick={() => setIsFlipped((prev) => !prev)}
                 title="Flip Board Perspective"
-                className="p-2 rounded bg-[#1e2228] hover:bg-[#262c34] border border-[#2f3640] text-teal-400 transition-colors cursor-pointer"
+                className="p-2 rounded bg-[#191d24] hover:bg-[#212731] border border-[#272e39] text-teal-400 transition-colors cursor-pointer"
               >
                 <Repeat className="w-4 h-4" />
               </button>
@@ -2492,7 +2492,7 @@ export const PracticeModeModal: React.FC<PracticeModeModalProps> = ({
               id="btn-practice-back-to-home"
               onClick={activeTab === 'home' ? onClose : handleReturnToPracticeHome}
               title={activeTab === 'home' ? 'Exit to Main Menu' : 'Back to Practice Home'}
-              className="flex items-center gap-1 px-2.5 py-1.5 rounded text-slate-200 hover:text-white bg-[#1e2228] hover:bg-[#262c34] border border-[#2f3640] text-xs font-medium transition-colors cursor-pointer"
+              className="flex items-center gap-1 px-2.5 py-1.5 rounded text-slate-200 hover:text-white bg-[#191d24] hover:bg-[#212731] border border-[#272e39] text-xs font-medium transition-colors cursor-pointer"
             >
               <ChevronLeft className="w-3.5 h-3.5" />
               <span className="hidden sm:inline">{activeTab === 'home' ? 'Home' : 'Practice'}</span>
@@ -2501,7 +2501,7 @@ export const PracticeModeModal: React.FC<PracticeModeModalProps> = ({
               id="btn-close-practice-modal"
               onClick={onClose}
               title="Close Practice Mode"
-              className="p-1.5 rounded text-slate-400 hover:text-slate-100 hover:bg-[#262c34] transition-colors cursor-pointer"
+              className="p-1.5 rounded text-slate-400 hover:text-slate-100 hover:bg-[#212731] transition-colors cursor-pointer"
             >
               <X className="w-4 h-4" />
             </button>
@@ -2761,7 +2761,7 @@ export const PracticeModeModal: React.FC<PracticeModeModalProps> = ({
                   type="button"
                   id="practice-home-card-play-engine"
                   onClick={() => handleTabChange('play_engine')}
-                  className="group flex flex-col justify-between rounded border-2 border-[#6b85ad]/65 bg-[#16191d] p-4 text-left transition-colors hover:bg-[#262c34] hover:border-[#7f9bc4] cursor-pointer"
+                  className="group flex flex-col justify-between klassy-tile rounded-lg border border-[#272e39] bg-[#161a21] p-4 text-left transition-colors hover:bg-[#212731] hover:border-[#c9a66b]/75 cursor-pointer"
                 >
                   <div>
                     <div className="flex items-center justify-between mb-2">
@@ -2788,7 +2788,7 @@ export const PracticeModeModal: React.FC<PracticeModeModalProps> = ({
                   type="button"
                   id="practice-home-card-explorer"
                   onClick={() => handleTabChange('explorer')}
-                  className="group flex flex-col justify-between rounded border-2 border-[#3b9a9c]/65 bg-[#16191d] p-4 text-left transition-colors hover:bg-[#262c34] hover:border-[#4cb0b2] cursor-pointer"
+                  className="group flex flex-col justify-between klassy-tile rounded-lg border border-[#272e39] bg-[#161a21] p-4 text-left transition-colors hover:bg-[#212731] hover:border-[#2a9d8f]/75 cursor-pointer"
                 >
                   <div>
                     <div className="flex items-center justify-between mb-2">
@@ -2815,7 +2815,7 @@ export const PracticeModeModal: React.FC<PracticeModeModalProps> = ({
                   type="button"
                   id="practice-home-card-puzzles"
                   onClick={() => handleTabChange('puzzles')}
-                  className="group flex flex-col justify-between rounded border-2 border-[#3b9a9c]/65 bg-[#16191d] p-4 text-left transition-colors hover:bg-[#262c34] hover:border-[#4cb0b2] cursor-pointer"
+                  className="group flex flex-col justify-between klassy-tile rounded-lg border border-[#272e39] bg-[#161a21] p-4 text-left transition-colors hover:bg-[#212731] hover:border-[#2a9d8f]/75 cursor-pointer"
                 >
                   <div>
                     <div className="flex items-center justify-between mb-2">
@@ -2842,7 +2842,7 @@ export const PracticeModeModal: React.FC<PracticeModeModalProps> = ({
                   type="button"
                   id="practice-home-card-editor"
                   onClick={() => handleTabChange('editor')}
-                  className="group flex flex-col justify-between rounded border-2 border-[#6b85ad]/65 bg-[#16191d] p-4 text-left transition-colors hover:bg-[#262c34] hover:border-[#7f9bc4] cursor-pointer"
+                  className="group flex flex-col justify-between klassy-tile rounded-lg border border-[#272e39] bg-[#161a21] p-4 text-left transition-colors hover:bg-[#212731] hover:border-[#c9a66b]/75 cursor-pointer"
                 >
                   <div>
                     <div className="flex items-center justify-between mb-2">
@@ -2869,7 +2869,7 @@ export const PracticeModeModal: React.FC<PracticeModeModalProps> = ({
                   type="button"
                   id="practice-home-card-solo-chess"
                   onClick={() => handleTabChange('solo')}
-                  className="group flex flex-col justify-between rounded border-2 border-[#3b9a9c]/55 bg-[#16191d] p-4 text-left transition-colors hover:bg-[#262c34] hover:border-[#4cb0b2] cursor-pointer sm:col-span-2"
+                  className="group flex flex-col justify-between klassy-tile rounded-lg border border-[#272e39] bg-[#161a21] p-4 text-left transition-colors hover:bg-[#212731] hover:border-[#2a9d8f]/75 cursor-pointer sm:col-span-2"
                 >
                   <div>
                     <div className="flex items-center justify-between mb-2">

@@ -184,11 +184,11 @@ export const PremiumModal: React.FC<PremiumModalProps> = ({
     >
       <div
         id="premium-modal-container"
-        className="relative w-full max-w-2xl bg-[#1e2228] border border-[#3c4552] rounded shadow-2xl overflow-hidden my-auto"
+        className="relative w-full max-w-2xl bg-[#191d24] border border-[#323a46] rounded shadow-2xl overflow-hidden my-auto"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="flex items-center justify-between px-5 py-3.5 border-b border-[#2f3640] bg-[#1a1e24]">
+        <div className="flex items-center justify-between px-5 py-3.5 border-b border-[#272e39] bg-[#161a21]">
           <div className="flex items-center gap-2.5">
             <Crown className="w-5 h-5 text-teal-400" />
             <div>
@@ -200,7 +200,7 @@ export const PremiumModal: React.FC<PremiumModalProps> = ({
             id="btn-close-premium-modal"
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded text-slate-400 hover:text-slate-100 hover:bg-[#262c34] cursor-pointer"
+            className="p-1.5 rounded text-slate-400 hover:text-slate-100 hover:bg-[#212731] cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
@@ -208,7 +208,7 @@ export const PremiumModal: React.FC<PremiumModalProps> = ({
 
         {/* Active Plan Banner */}
         {currentTier !== 'none' && !activationSuccess && (
-          <div className="mx-5 mt-4 p-3 rounded border border-[#3b9a9c]/50 bg-[#16191d] text-xs space-y-1.5">
+          <div className="mx-5 mt-4 p-3 rounded border border-[#2a9d8f]/50 bg-[#12151a] text-xs space-y-1.5">
             <div className="flex items-center justify-between">
               <span className="font-semibold text-slate-100">
                 Active Plan:{' '}
@@ -226,7 +226,7 @@ export const PremiumModal: React.FC<PremiumModalProps> = ({
                 <button
                   type="button"
                   onClick={() => setSelectedPlan('999')}
-                  className="px-2.5 py-1 rounded bg-[#262c34] border border-[#3b9a9c] text-slate-100 text-[11px] font-medium cursor-pointer shrink-0"
+                  className="px-2.5 py-1 rounded bg-[#212731] border border-[#2a9d8f] text-slate-100 text-[11px] font-medium cursor-pointer shrink-0"
                 >
                   Select ₹999
                 </button>
@@ -248,7 +248,7 @@ export const PremiumModal: React.FC<PremiumModalProps> = ({
               id="btn-done-premium"
               type="button"
               onClick={onClose}
-              className="px-5 py-2 rounded bg-[#2f8f91] hover:bg-[#3aa4a6] text-white font-bold text-xs cursor-pointer"
+              className="px-5 py-2 rounded bg-[#248277] hover:bg-[#2b9a8d] text-white font-bold text-xs cursor-pointer"
             >
               Return to Board
             </button>
@@ -260,7 +260,7 @@ export const PremiumModal: React.FC<PremiumModalProps> = ({
               <div className="text-xs font-semibold uppercase tracking-wider text-teal-300">
                 1. Choose Plan
               </div>
-              <div className="rounded border border-[#2f3640] bg-[#16191d] px-3 py-2 text-xs text-slate-400">
+              <div className="rounded border border-[#272e39] bg-[#12151a] px-3 py-2 text-xs text-slate-400">
                 <strong className="text-slate-100">Free tier:</strong> 20 openings fully open; 12 semi-major openings have 8 free variations and 4 pro lines each.
               </div>
 
@@ -270,15 +270,15 @@ export const PremiumModal: React.FC<PremiumModalProps> = ({
                   onClick={() => setSelectedPlan('999')}
                   className={`p-3.5 rounded border-2 cursor-pointer transition-colors ${
                     selectedPlan === '999'
-                      ? 'bg-[#262c34] border-[#3b9a9c]'
-                      : 'bg-[#16191d] border-[#2f3640] hover:border-[#4cb0b2]'
+                      ? 'bg-[#212731] border-[#2a9d8f]'
+                      : 'bg-[#12151a] border-[#272e39] hover:border-[#2a9d8f]/75'
                   }`}
                 >
                   <div className="flex items-center justify-between mb-1">
                     <span className="text-xs font-bold uppercase text-teal-400">Complete Library</span>
                     <div
                       className={`w-4 h-4 rounded-full border flex items-center justify-center ${
-                        selectedPlan === '999' ? 'border-[#3b9a9c] bg-[#2f8f91] text-white' : 'border-[#3c4552]'
+                        selectedPlan === '999' ? 'border-[#2a9d8f] bg-[#248277] text-white' : 'border-[#323a46]'
                       }`}
                     >
                       {selectedPlan === '999' && <Check className="w-3 h-3 stroke-[3]" />}
@@ -288,7 +288,7 @@ export const PremiumModal: React.FC<PremiumModalProps> = ({
                   <p className="mt-1 text-xs text-slate-200">
                     All 32 openings & all 384 variations unlocked.
                   </p>
-                  <p className="mt-2 pt-2 border-t border-[#2f3640] text-[11px] text-slate-400">
+                  <p className="mt-2 pt-2 border-t border-[#272e39] text-[11px] text-slate-400">
                     Annual renewal: ₹199/year.
                   </p>
                 </div>
@@ -298,15 +298,15 @@ export const PremiumModal: React.FC<PremiumModalProps> = ({
                   onClick={() => setSelectedPlan('699')}
                   className={`p-3.5 rounded border-2 cursor-pointer transition-colors ${
                     selectedPlan === '699'
-                      ? 'bg-[#262c34] border-[#6b85ad]'
-                      : 'bg-[#16191d] border-[#2f3640] hover:border-[#4cb0b2]'
+                      ? 'bg-[#212731] border-[#c9a66b]'
+                      : 'bg-[#12151a] border-[#272e39] hover:border-[#2a9d8f]/75'
                   }`}
                 >
                   <div className="flex items-center justify-between mb-1">
                     <span className="text-xs font-bold uppercase text-teal-300">Expanded (3-Year)</span>
                     <div
                       className={`w-4 h-4 rounded-full border flex items-center justify-center ${
-                        selectedPlan === '699' ? 'border-[#6b85ad] bg-[#2f8f91] text-white' : 'border-[#3c4552]'
+                        selectedPlan === '699' ? 'border-[#c9a66b] bg-[#248277] text-white' : 'border-[#323a46]'
                       }`}
                     >
                       {selectedPlan === '699' && <Check className="w-3 h-3 stroke-[3]" />}
@@ -316,7 +316,7 @@ export const PremiumModal: React.FC<PremiumModalProps> = ({
                   <p className="mt-1 text-xs text-slate-200">
                     24 openings fully unlocked (8 semi-major openings reserved).
                   </p>
-                  <p className="mt-2 pt-2 border-t border-[#2f3640] text-[11px] text-slate-400">
+                  <p className="mt-2 pt-2 border-t border-[#272e39] text-[11px] text-slate-400">
                     Yearly renewal: ₹159/year for 3 years.
                   </p>
                 </div>
@@ -342,8 +342,8 @@ export const PremiumModal: React.FC<PremiumModalProps> = ({
                       }}
                       className={`p-2.5 rounded border text-center transition-colors cursor-pointer ${
                         isSelected
-                          ? 'bg-[#262c34] border-[#3b9a9c] text-slate-100'
-                          : 'bg-[#16191d] border-[#2f3640] text-slate-400 hover:bg-[#262c34] hover:text-slate-100'
+                          ? 'bg-[#212731] border-[#2a9d8f] text-slate-100'
+                          : 'bg-[#12151a] border-[#272e39] text-slate-400 hover:bg-[#212731] hover:text-slate-100'
                       }`}
                     >
                       <div className="text-xs font-semibold">{app.name}</div>
@@ -357,18 +357,18 @@ export const PremiumModal: React.FC<PremiumModalProps> = ({
             {selectedApp && currentAppObj ? (
               <div
                 id="selected-app-credentials-box"
-                className="p-4 rounded border border-[#3c4552] bg-[#16191d] space-y-3.5"
+                className="p-4 rounded border border-[#323a46] bg-[#12151a] space-y-3.5"
               >
-                <div className="flex items-center justify-between pb-2.5 border-b border-[#2f3640]">
+                <div className="flex items-center justify-between pb-2.5 border-b border-[#272e39]">
                   <div className="text-xs font-semibold text-slate-100">
                     {currentAppObj.name} · Transfer ₹{amount}
                   </div>
-                  <div className="flex items-center gap-1 rounded border border-[#2f3640] bg-[#1e2228] p-0.5 text-[11px]">
+                  <div className="flex items-center gap-1 rounded border border-[#272e39] bg-[#191d24] p-0.5 text-[11px]">
                     <button
                       type="button"
                       onClick={() => setViewMode('app_details')}
                       className={`px-2 py-0.5 rounded-xs cursor-pointer ${
-                        viewMode === 'app_details' ? 'bg-[#2f8f91] text-white font-bold' : 'text-slate-400'
+                        viewMode === 'app_details' ? 'bg-[#248277] text-white font-bold' : 'text-slate-400'
                       }`}
                     >
                       Details
@@ -377,7 +377,7 @@ export const PremiumModal: React.FC<PremiumModalProps> = ({
                       type="button"
                       onClick={() => setViewMode('qr')}
                       className={`px-2 py-0.5 rounded-xs inline-flex items-center gap-1 cursor-pointer ${
-                        viewMode === 'qr' ? 'bg-[#2f8f91] text-white font-bold' : 'text-slate-400'
+                        viewMode === 'qr' ? 'bg-[#248277] text-white font-bold' : 'text-slate-400'
                       }`}
                     >
                       <QrCode className="w-3 h-3" /> QR
@@ -388,7 +388,7 @@ export const PremiumModal: React.FC<PremiumModalProps> = ({
                 {viewMode === 'app_details' ? (
                   <>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                      <div className="p-3 rounded border border-[#2f3640] bg-[#1e2228] flex items-center justify-between gap-2">
+                      <div className="p-3 rounded border border-[#272e39] bg-[#191d24] flex items-center justify-between gap-2">
                         <div>
                           <div className="text-[10px] uppercase text-slate-400">Recipient</div>
                           <div className="text-sm font-semibold text-slate-100">{accountHolder}</div>
@@ -397,14 +397,14 @@ export const PremiumModal: React.FC<PremiumModalProps> = ({
                           id="btn-copy-account-holder"
                           type="button"
                           onClick={() => handleCopy(accountHolder, 'holder')}
-                          className="inline-flex items-center gap-1 px-2 py-1 rounded bg-[#16191d] border border-[#2f3640] text-[11px] text-slate-200 cursor-pointer"
+                          className="inline-flex items-center gap-1 px-2 py-1 rounded bg-[#12151a] border border-[#272e39] text-[11px] text-slate-200 cursor-pointer"
                         >
                           {copiedField === 'holder' ? <Check className="w-3 h-3 text-teal-400" /> : <Copy className="w-3 h-3" />}
                           <span>{copiedField === 'holder' ? 'Copied' : 'Copy'}</span>
                         </button>
                       </div>
 
-                      <div className="p-3 rounded border border-[#2f3640] bg-[#1e2228] flex items-center justify-between gap-2">
+                      <div className="p-3 rounded border border-[#272e39] bg-[#191d24] flex items-center justify-between gap-2">
                         <div>
                           <div className="flex items-center gap-2 text-[10px] uppercase text-slate-400">
                             <span>Account No.</span>
@@ -425,7 +425,7 @@ export const PremiumModal: React.FC<PremiumModalProps> = ({
                           id="btn-copy-account-number"
                           type="button"
                           onClick={() => handleCopy(accountNumber, 'number')}
-                          className="inline-flex items-center gap-1 px-2 py-1 rounded bg-[#16191d] border border-[#2f3640] text-[11px] text-slate-200 cursor-pointer"
+                          className="inline-flex items-center gap-1 px-2 py-1 rounded bg-[#12151a] border border-[#272e39] text-[11px] text-slate-200 cursor-pointer"
                         >
                           {copiedField === 'number' ? <Check className="w-3 h-3 text-teal-400" /> : <Copy className="w-3 h-3" />}
                           <span>{copiedField === 'number' ? 'Copied' : 'Copy'}</span>
@@ -444,7 +444,7 @@ export const PremiumModal: React.FC<PremiumModalProps> = ({
                         id="btn-launch-selected-app"
                         type="button"
                         onClick={() => handleLaunchApp(currentAppObj)}
-                        className="flex-1 py-2 px-3 rounded bg-[#2f8f91] hover:bg-[#3aa4a6] text-white font-bold text-xs inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                        className="flex-1 py-2 px-3 rounded bg-[#248277] hover:bg-[#2b9a8d] text-white font-bold text-xs inline-flex items-center justify-center gap-1.5 cursor-pointer"
                       >
                         <ExternalLink className="w-3.5 h-3.5" />
                         <span>Open {currentAppObj.name} (₹{amount})</span>
@@ -452,7 +452,7 @@ export const PremiumModal: React.FC<PremiumModalProps> = ({
                       <a
                         id="btn-open-any-upi"
                         href={upiLink}
-                        className="py-2 px-3 rounded border border-[#2f3640] bg-[#1e2228] hover:bg-[#262c34] text-slate-200 font-medium text-xs inline-flex items-center justify-center"
+                        className="py-2 px-3 rounded border border-[#272e39] bg-[#191d24] hover:bg-[#212731] text-slate-200 font-medium text-xs inline-flex items-center justify-center"
                       >
                         Any UPI App
                       </a>
@@ -470,7 +470,7 @@ export const PremiumModal: React.FC<PremiumModalProps> = ({
                 )}
               </div>
             ) : (
-              <div className="p-3.5 rounded border border-dashed border-[#2f3640] bg-[#16191d] text-center text-xs text-slate-400 flex items-center justify-center gap-2">
+              <div className="p-3.5 rounded border border-dashed border-[#272e39] bg-[#12151a] text-center text-xs text-slate-400 flex items-center justify-center gap-2">
                 <Smartphone className="w-4 h-4 text-teal-400" />
                 <span>Select a payment app above to view transfer details or QR code.</span>
               </div>
@@ -488,13 +488,13 @@ export const PremiumModal: React.FC<PremiumModalProps> = ({
                   value={transactionId}
                   onChange={(e) => setTransactionId(e.target.value)}
                   placeholder="Enter UPI UTR / Transaction Reference ID"
-                  className="flex-1 px-3 py-2 text-xs bg-[#13161a] border border-[#2f3640] rounded text-slate-100 placeholder-slate-500 focus:outline-none focus:border-[#3b9a9c]"
+                  className="flex-1 px-3 py-2 text-xs bg-[#101318] border border-[#272e39] rounded text-slate-100 placeholder-slate-500 focus:outline-none focus:border-[#2a9d8f]"
                 />
                 <button
                   id="btn-verify-activate"
                   type="submit"
                   disabled={isActivating || !transactionId.trim()}
-                  className="px-4 py-2 rounded text-xs font-semibold bg-[#2f8f91] hover:bg-[#3aa4a6] disabled:opacity-45 text-white shrink-0 cursor-pointer"
+                  className="px-4 py-2 rounded text-xs font-semibold bg-[#248277] hover:bg-[#2b9a8d] disabled:opacity-45 text-white shrink-0 cursor-pointer"
                 >
                   {isActivating ? 'Verifying...' : `Activate ₹${amount}`}
                 </button>
@@ -504,7 +504,7 @@ export const PremiumModal: React.FC<PremiumModalProps> = ({
         )}
 
         {/* Footer */}
-        <div className="px-5 py-2.5 border-t border-[#2f3640] bg-[#1a1e24] flex items-center justify-between text-xs text-slate-400">
+        <div className="px-5 py-2.5 border-t border-[#272e39] bg-[#161a21] flex items-center justify-between text-xs text-slate-400">
           <div className="flex items-center gap-1.5">
             <ShieldCheck className="w-4 h-4 text-teal-400" />
             <span>Direct UPI Routing</span>
@@ -512,7 +512,7 @@ export const PremiumModal: React.FC<PremiumModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="px-3 py-1 rounded border border-[#2f3640] bg-[#1e2228] hover:bg-[#262c34] text-slate-200 text-xs cursor-pointer"
+            className="px-3 py-1 rounded border border-[#272e39] bg-[#191d24] hover:bg-[#212731] text-slate-200 text-xs cursor-pointer"
           >
             Close
           </button>

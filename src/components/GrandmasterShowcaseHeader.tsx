@@ -32,7 +32,7 @@ export const GrandmasterShowcaseHeader: React.FC<GrandmasterShowcaseHeaderProps>
             onClick={() => onSelectViewMode('repertoire')}
             className={`flex items-center gap-1.5 px-3 py-2 text-xs font-medium border-b-2 transition-colors cursor-pointer ${
               viewMode === 'repertoire'
-                ? 'text-slate-100 border-[#3b9a9c]'
+                ? 'text-slate-100 border-[#2a9d8f]'
                 : 'text-slate-400 border-transparent hover:text-slate-100'
             }`}
           >
@@ -51,7 +51,7 @@ export const GrandmasterShowcaseHeader: React.FC<GrandmasterShowcaseHeaderProps>
             }}
             className={`flex items-center gap-1.5 px-3 py-2 text-xs font-medium border-b-2 transition-colors cursor-pointer ${
               viewMode === 'grandmaster'
-                ? 'text-slate-100 border-[#3b9a9c]'
+                ? 'text-slate-100 border-[#2a9d8f]'
                 : 'text-slate-400 border-transparent hover:text-slate-100'
             }`}
           >
@@ -91,8 +91,8 @@ export const GrandmasterShowcaseHeader: React.FC<GrandmasterShowcaseHeaderProps>
                 onClick={() => onSelectGame(g.id)}
                 className={`min-w-[210px] max-w-[270px] p-2.5 rounded border text-left transition-colors cursor-pointer shrink-0 ${
                   isSelected
-                    ? 'bg-[#262c34] border-[#3b9a9c]'
-                    : 'bg-[#1e2228] border-[#2f3640] hover:bg-[#262c34]'
+                    ? 'bg-[#212731] border-[#2a9d8f]'
+                    : 'bg-[#191d24] border-[#272e39] hover:bg-[#212731]'
                 }`}
               >
                 <div className="flex items-center justify-between text-[11px] text-[#a3a09a] mb-1">

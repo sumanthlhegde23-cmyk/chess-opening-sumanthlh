@@ -219,14 +219,14 @@ export const Navbar: React.FC<NavbarProps> = ({
   const navLinkClass = (isActive: boolean) =>
     `px-3 h-full inline-flex items-center text-[13px] font-medium tracking-wide uppercase transition-colors border-b-2 cursor-pointer ${
       isActive
-        ? 'text-slate-100 border-[#3b9a9c]'
-        : 'text-slate-400 border-transparent hover:text-slate-100 hover:bg-[#262c34]'
+        ? 'text-slate-100 border-[#2a9d8f]'
+        : 'text-slate-400 border-transparent hover:text-slate-100 hover:bg-[#212731]'
     }`;
 
   return (
     <header
       id="app-navbar"
-      className="bg-[#1e2228] border-b border-[#2f3640] sticky top-0 z-40"
+      className="bg-[#191d24] border-b border-[#272e39] sticky top-0 z-40"
     >
       <div className="max-w-[1360px] mx-auto px-3 sm:px-5 h-13 flex items-center justify-between gap-2">
         {/* Left: Brand + Primary Navigation */}
@@ -303,7 +303,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               type="button"
               onClick={onOpenChatAi}
               title="Ask AI Chess Coach"
-              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded text-xs font-medium text-slate-400 hover:text-slate-100 hover:bg-[#262c34] transition-colors cursor-pointer"
+              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded text-xs font-medium text-slate-400 hover:text-slate-100 hover:bg-[#212731] transition-colors cursor-pointer"
             >
               <MessageSquare className="w-4 h-4 text-teal-400" />
               <span className="hidden lg:inline">Coach</span>
@@ -316,7 +316,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             type="button"
             onClick={onToggleFlip}
             title={flipped ? 'Flip to White Perspective' : 'Flip to Black Perspective'}
-            className="p-2 rounded text-slate-400 hover:text-slate-100 hover:bg-[#262c34] transition-colors cursor-pointer"
+            className="p-2 rounded text-slate-400 hover:text-slate-100 hover:bg-[#212731] transition-colors cursor-pointer"
           >
             <Repeat className="w-4 h-4" />
           </button>
@@ -330,8 +330,8 @@ export const Navbar: React.FC<NavbarProps> = ({
             title={soundEnabled ? 'Sound & Voice: ON' : 'Sound & Voice: OFF'}
             className={`p-2 rounded transition-colors cursor-pointer ${
               soundEnabled
-                ? 'text-slate-200 hover:bg-[#262c34]'
-                : 'text-slate-500 hover:text-slate-400 hover:bg-[#262c34]'
+                ? 'text-slate-200 hover:bg-[#212731]'
+                : 'text-slate-500 hover:text-slate-400 hover:bg-[#212731]'
             }`}
           >
             {soundEnabled ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
@@ -344,7 +344,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             onClick={onToggleColorMode}
             title={`Switch to ${colorMode === 'dark' ? 'light' : 'dark'} theme`}
             aria-label={`Switch to ${colorMode === 'dark' ? 'light' : 'dark'} theme`}
-            className="p-2 rounded text-slate-400 hover:text-slate-100 hover:bg-[#262c34] transition-colors cursor-pointer"
+            className="p-2 rounded text-slate-400 hover:text-slate-100 hover:bg-[#212731] transition-colors cursor-pointer"
           >
             {colorMode === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
           </button>
@@ -355,7 +355,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             type="button"
             onClick={onOpenHelp}
             title="Study Guide"
-            className="hidden sm:inline-flex p-2 rounded text-slate-400 hover:text-slate-100 hover:bg-[#262c34] transition-colors cursor-pointer"
+            className="hidden sm:inline-flex p-2 rounded text-slate-400 hover:text-slate-100 hover:bg-[#212731] transition-colors cursor-pointer"
           >
             <HelpCircle className="w-4 h-4" />
           </button>
@@ -366,7 +366,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             type="button"
             onClick={onOpenPremium}
             title="Upgrade Plan"
-            className="flex items-center gap-1 px-2 py-1.5 rounded text-xs font-medium text-teal-400 hover:bg-[#262c34] transition-colors cursor-pointer"
+            className="flex items-center gap-1 px-2 py-1.5 rounded text-xs font-medium text-teal-400 hover:bg-[#212731] transition-colors cursor-pointer"
           >
             <Crown className="w-4 h-4" />
             <span className="hidden xl:inline">Pro</span>
@@ -758,7 +758,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             </div>
           </details>
 
-          <div className="h-5 w-px bg-[#2f3640] mx-1 hidden sm:block" />
+          <div className="h-5 w-px bg-[#272e39] mx-1 hidden sm:block" />
 
           {/* Streak Counter */}
           <button
@@ -768,7 +768,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             onClick={onOpenProfile}
             title={`${currentStreak} day streak`}
             aria-label={`Current streak: ${currentStreak} days`}
-            className="flex items-center gap-1 rounded px-2 py-1.5 text-xs font-semibold text-teal-400 hover:bg-[#262c34] transition-colors cursor-pointer"
+            className="flex items-center gap-1 rounded px-2 py-1.5 text-xs font-semibold text-teal-400 hover:bg-[#212731] transition-colors cursor-pointer"
           >
             <Flame className="h-3.5 w-3.5 fill-current" />
             <span id="streak-counter-value-nav" data-testid="streak-counter-value">{currentStreak}</span>
@@ -781,9 +781,9 @@ export const Navbar: React.FC<NavbarProps> = ({
             onClick={onOpenProfile}
             title="Open your player profile"
             aria-label={`Open profile for ${username || 'Chess Player'}`}
-            className="flex min-w-0 items-center gap-2 rounded px-2 py-1 text-left transition-colors hover:bg-[#262c34] cursor-pointer"
+            className="flex min-w-0 items-center gap-2 rounded px-2 py-1 text-left transition-colors hover:bg-[#212731] cursor-pointer"
           >
-            <span className="flex h-7 w-7 shrink-0 items-center justify-center overflow-hidden rounded bg-[#262c34] border border-[#3c4552]">
+            <span className="flex h-7 w-7 shrink-0 items-center justify-center overflow-hidden rounded bg-[#212731] border border-[#323a46]">
               {avatarDataUrl ? (
                 <img src={avatarDataUrl} alt="" className="h-full w-full object-cover" />
               ) : (
@@ -798,25 +798,25 @@ export const Navbar: React.FC<NavbarProps> = ({
       </div>
 
       {/* Mobile Secondary Navigation Strip */}
-      <nav aria-label="Mobile navigation" className="flex md:hidden items-center justify-around border-t border-[#2f3640] bg-[#1a1e24] h-10 px-1">
+      <nav aria-label="Mobile navigation" className="flex md:hidden items-center justify-around border-t border-[#272e39] bg-[#161a21] h-10 px-1">
         <button
           type="button"
           onClick={() => onNavigateScreen?.('home')}
-          className={`flex-1 h-full text-xs font-medium border-b-2 ${activeScreen === 'home' ? 'text-slate-100 border-[#3b9a9c]' : 'text-slate-400 border-transparent'}`}
+          className={`flex-1 h-full text-xs font-medium border-b-2 ${activeScreen === 'home' ? 'text-slate-100 border-[#2a9d8f]' : 'text-slate-400 border-transparent'}`}
         >
           Home
         </button>
         <button
           type="button"
           onClick={() => onNavigateScreen?.('openings')}
-          className={`flex-1 h-full text-xs font-medium border-b-2 ${activeScreen === 'openings' || activeScreen === 'variations' || activeScreen === 'study' ? 'text-slate-100 border-[#3b9a9c]' : 'text-slate-400 border-transparent'}`}
+          className={`flex-1 h-full text-xs font-medium border-b-2 ${activeScreen === 'openings' || activeScreen === 'variations' || activeScreen === 'study' ? 'text-slate-100 border-[#2a9d8f]' : 'text-slate-400 border-transparent'}`}
         >
           Openings
         </button>
         <button
           type="button"
           onClick={() => onNavigateScreen?.('analysis')}
-          className={`flex-1 h-full text-xs font-medium border-b-2 ${activeScreen === 'analysis' ? 'text-slate-100 border-[#3b9a9c]' : 'text-slate-400 border-transparent'}`}
+          className={`flex-1 h-full text-xs font-medium border-b-2 ${activeScreen === 'analysis' ? 'text-slate-100 border-[#2a9d8f]' : 'text-slate-400 border-transparent'}`}
         >
           Analysis
         </button>

@@ -2,9 +2,54 @@
 @import "./lightTheme.generated.css";
 
 .app-shell {
-  background-color: #16191d;
-  color: #e6ecf1;
-  font-family: 'Noto Sans', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  background-color: #12151a;
+  color: #e6ecf2;
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+}
+
+/* Refined, unobtrusive scrollbars across move tables, panels, and modals */
+.app-shell ::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+.app-shell ::-webkit-scrollbar-track {
+  background: transparent;
+}
+.app-shell ::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.22);
+  border-radius: 9999px;
+}
+.app-shell ::-webkit-scrollbar-thumb:hover {
+  background: rgba(148, 163, 184, 0.38);
+}
+
+/* Classy architectural card surface (subtle top highlight + crisp hairline) */
+.klassy-card {
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.035);
+}
+[data-color-mode="light"] .klassy-card {
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06), 0 1px 1px rgba(15, 23, 42, 0.03);
+}
+.klassy-tile {
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  transition: transform 150ms ease, background-color 150ms ease, border-color 150ms ease, box-shadow 150ms ease;
+}
+.klassy-tile:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 8px 20px -8px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+[data-color-mode="light"] .klassy-tile {
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
+}
+[data-color-mode="light"] .klassy-tile:hover {
+  box-shadow: 0 8px 20px -10px rgba(15, 23, 42, 0.14);
+}
+.klassy-board-frame {
+  box-shadow: 0 12px 32px -10px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(255, 255, 255, 0.06);
+}
+[data-color-mode="light"] .klassy-board-frame {
+  box-shadow: 0 10px 26px -10px rgba(15, 23, 42, 0.22), 0 0 0 1px rgba(15, 23, 42, 0.12);
 }
 
 .onboarding-tour {
@@ -782,27 +827,27 @@
 }
 
 :root {
-  /* Dynamic Theme Variables (Default: Cool Slate & Seafoam Teal) */
-  --bg-color: #16191d;
-  --bg-surface: #1e2228;
-  --bg-card: #1e2228;
-  --bg-card-subtle: #13161a;
-  --bg-hover: #272d35;
-  --text-color: #e6ecf1;
+  /* Dynamic Theme Variables (Default: Nordic Slate + Verdigris Teal + Champagne Sand) */
+  --bg-color: #12151a;
+  --bg-surface: #191d24;
+  --bg-card: #191d24;
+  --bg-card-subtle: #101318;
+  --bg-hover: #212731;
+  --text-color: #e6ecf2;
   --text-color-strong: #f8fafc;
-  --text-color-muted: #9aa7b4;
-  --text-color-subtle: #73808e;
-  --border-color: #2f3640;
-  --border-color-subtle: #252b33;
-  --clock-bg-inactive: rgba(19, 22, 26, 0.75);
-  --clock-text-inactive: #9aa7b4;
-  --clock-border-inactive: #2f3640;
+  --text-color-muted: #94a3b8;
+  --text-color-subtle: #64748b;
+  --border-color: #272e39;
+  --border-color-subtle: #1f252f;
+  --clock-bg-inactive: rgba(16, 19, 24, 0.78);
+  --clock-text-inactive: #94a3b8;
+  --clock-border-inactive: #272e39;
 }
 
 [data-color-mode="light"].app-shell {
-  background-color: #f1f4f6 !important;
+  background-color: #f3f5f8 !important;
   background-image: none;
-  color: #17202a !important;
+  color: #141c24 !important;
 }
 
 /*
@@ -814,33 +859,33 @@
   background-color: var(--lm-page) !important;
   color: var(--lm-text);
 
-  /* Dynamic Theme Variables (Bright Mode - Cool Soft Alabaster) */
-  --bg-color: #f1f4f6;
+  /* Dynamic Theme Variables (Bright Mode - Cool Alabaster Stone) */
+  --bg-color: #f3f5f8;
   --bg-surface: #ffffff;
   --bg-card: #ffffff;
-  --bg-card-subtle: #f6f8fa;
-  --bg-hover: #e7edf2;
-  --text-color: #17202a;
-  --text-color-strong: #0d131a;
+  --bg-card-subtle: #f7f9fb;
+  --bg-hover: #eaeff4;
+  --text-color: #141c24;
+  --text-color-strong: #0b1118;
   --text-color-muted: #475569;
   --text-color-subtle: #64748b;
-  --border-color: #cfd8e1;
-  --border-color-subtle: #e2e8f0;
-  --clock-bg-inactive: #f6f8fa;
-  --clock-text-inactive: #17202a;
+  --border-color: #d6dde6;
+  --border-color-subtle: #e5eaf0;
+  --clock-bg-inactive: #f7f9fb;
+  --clock-text-inactive: #141c24;
   --clock-border-inactive: #cbd5e1;
 
   /* Surfaces: well < card < raised < hover */
-  --lm-page: #f1f4f6;
-  --lm-well: #f6f8fa;
+  --lm-page: #f3f5f8;
+  --lm-well: #f7f9fb;
   --lm-card: #ffffff;
-  --lm-raised: #eef2f6;
-  --lm-hover: #e4ebf1;
-  --lm-hover-2: #d6e0e9;
+  --lm-raised: #eff3f7;
+  --lm-hover: #e5ebf2;
+  --lm-hover-2: #d6e0ea;
 
   /* Borders */
-  --lm-border: #cfd8e1;
-  --lm-border-2: #bcc8d4;
+  --lm-border: #d6dde6;
+  --lm-border-2: #c2ccd8;
   --lm-border-3: #94a3b8;
 
   /* Text (all >= 4.5:1 on card/well/raised) */

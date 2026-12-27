@@ -74,8 +74,8 @@ export const VariationSelector: React.FC<VariationSelectorProps> = ({
               }}
               className={`text-left p-3 rounded border transition-colors flex flex-col justify-between cursor-pointer ${
                 isSelected
-                  ? 'bg-[#3b9a9c]/15 border-[#3b9a9c]'
-                  : 'bg-[#16191d] border-[#2f3640] hover:bg-[#262c34] hover:border-[#4cb0b2]'
+                  ? 'bg-[#2a9d8f]/15 border-[#2a9d8f]'
+                  : 'bg-[#12151a] border-[#272e39] hover:bg-[#212731] hover:border-[#2a9d8f]/75'
               }`}
             >
               <div>
