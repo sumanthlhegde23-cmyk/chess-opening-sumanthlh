@@ -140,7 +140,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
         role="dialog"
         aria-modal="true"
         aria-labelledby="player-profile-title"
-        className="profile-modal max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded border border-[#523e2c] bg-[#231a12] shadow-2xl"
+        className="profile-modal max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded border border-[#3c4552] bg-[#1e2228] shadow-2xl"
         style={{
           backgroundColor: 'var(--bg-surface)',
           borderColor: 'var(--border-color)',
@@ -148,18 +148,18 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
         }}
       >
         {/* Header */}
-        <div className="flex items-center justify-between px-5 py-3.5 border-b border-[#3f3022] bg-[#1b140e]">
+        <div className="flex items-center justify-between px-5 py-3.5 border-b border-[#2f3640] bg-[#1a1e24]">
           <div>
-            <h2 id="player-profile-title" className="text-base font-semibold text-[#fff8eb]">
+            <h2 id="player-profile-title" className="text-base font-semibold text-slate-100">
               Player Profile
             </h2>
-            <p className="text-[11px] text-[#c7ad8a]">Identity, streak progress, and match history</p>
+            <p className="text-[11px] text-slate-400">Identity, streak progress, and match history</p>
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close profile"
-            className="rounded p-1.5 text-[#c7ad8a] hover:bg-[#2e2318] hover:text-[#fff8eb] cursor-pointer"
+            className="rounded p-1.5 text-slate-400 hover:bg-[#262c34] hover:text-slate-100 cursor-pointer"
           >
             <X className="h-4 w-4" />
           </button>
@@ -169,19 +169,19 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
           {/* Identity Form */}
           <form
             onSubmit={saveProfile}
-            className="profile-user-form flex flex-col gap-4 rounded border border-[#3f3022] bg-[#18120c] p-4 sm:flex-row sm:items-center"
+            className="profile-user-form flex flex-col gap-4 rounded border border-[#2f3640] bg-[#16191d] p-4 sm:flex-row sm:items-center"
           >
             <div className="flex shrink-0 flex-col items-center gap-2">
               <button
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
                 aria-label="Choose profile photo"
-                className="group relative h-16 w-16 overflow-hidden rounded border border-[#b58863] bg-[#231a12] cursor-pointer"
+                className="group relative h-16 w-16 overflow-hidden rounded border border-[#3b9a9c] bg-[#1e2228] cursor-pointer"
               >
                 {avatarDataUrl ? (
                   <img src={avatarDataUrl} alt="" className="h-full w-full object-cover" />
                 ) : (
-                  <UserRound className="mx-auto h-7 w-7 text-[#c7ad8a]" />
+                  <UserRound className="mx-auto h-7 w-7 text-slate-400" />
                 )}
                 <span className="absolute inset-0 flex items-center justify-center bg-black/60 text-white opacity-0 transition-opacity group-hover:opacity-100">
                   <ImagePlus className="h-4 w-4" />
@@ -194,14 +194,14 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                   setIsAvatarConfirmationOpen(false);
                   setIsAvatarPickerOpen(true);
                 }}
-                className="rounded border border-[#3f3022] bg-[#231a12] px-2 py-0.5 text-[11px] font-medium text-[#ebd3a8] hover:bg-[#2e2318] cursor-pointer"
+                className="rounded border border-[#2f3640] bg-[#1e2228] px-2 py-0.5 text-[11px] font-medium text-teal-300 hover:bg-[#262c34] cursor-pointer"
               >
                 Choose avatar
               </button>
             </div>
             <input ref={fileInputRef} type="file" accept="image/*" onChange={handleAvatarChange} className="hidden" />
             <div className="min-w-0 flex-1">
-              <label htmlFor="player-username" className="mb-1 block text-xs font-medium text-[#c7ad8a]">
+              <label htmlFor="player-username" className="mb-1 block text-xs font-medium text-slate-400">
                 Username
               </label>
               <input
@@ -210,13 +210,13 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                 onChange={(event) => setUsername(event.target.value)}
                 maxLength={32}
                 placeholder="Enter your username"
-                className="w-full rounded border border-[#3f3022] bg-[#140e09] px-3 py-2 text-sm text-[#fff8eb] outline-none placeholder:text-[#7d664c] focus:border-[#e6b422]"
+                className="w-full rounded border border-[#2f3640] bg-[#13161a] px-3 py-2 text-sm text-slate-100 outline-none placeholder:text-slate-500 focus:border-[#3b9a9c]"
               />
-              <p className="mt-1 text-[11px] text-[#9c8262]">Saved locally in your browser.</p>
+              <p className="mt-1 text-[11px] text-slate-500">Saved locally in your browser.</p>
             </div>
             <button
               type="submit"
-              className="rounded bg-[#e6b422] hover:bg-[#f2c641] px-4 py-2 text-xs font-bold text-[#18120c] transition-colors cursor-pointer shrink-0"
+              className="rounded bg-[#2f8f91] hover:bg-[#3aa4a6] px-4 py-2 text-xs font-semibold text-white transition-colors cursor-pointer shrink-0"
             >
               Save
             </button>
@@ -230,19 +230,19 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
           {/* Streak & Points Strip */}
           <section
             aria-labelledby="streak-manager-title"
-            className="rounded border border-[#e6b422]/50 bg-[#18120c] p-4 space-y-3"
+            className="rounded border border-[#3b9a9c]/50 bg-[#16191d] p-4 space-y-3"
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2.5">
-                <Flame className="h-6 w-6 text-[#e6b422] fill-current" />
+                <Flame className="h-6 w-6 text-teal-400 fill-current" />
                 <div>
-                  <h3 id="streak-manager-title" className="text-sm font-semibold text-[#fff8eb]">
+                  <h3 id="streak-manager-title" className="text-sm font-semibold text-slate-100">
                     <span id="streak-counter-value" data-testid="profile-current-streak">
                       {profile.currentStreak}
                     </span>{' '}
                     Day Streak
                   </h3>
-                  <p className="text-[11px] text-[#c7ad8a]">
+                  <p className="text-[11px] text-slate-400">
                     Longest: {profile.longestStreak} days · +4 points per active day
                   </p>
                 </div>
@@ -250,24 +250,24 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
               <button
                 type="button"
                 onClick={onOpenVariationUnlocks}
-                className="rounded bg-[#c93b32] hover:bg-[#dc4b41] px-3.5 py-1.5 text-xs font-semibold text-white transition-colors cursor-pointer"
+                className="rounded bg-[#2f8f91] hover:bg-[#3aa4a6] px-3.5 py-1.5 text-xs font-semibold text-white transition-colors cursor-pointer"
               >
                 Unlock Variations ({unlockCredits} credits)
               </button>
             </div>
 
-            <div className="grid grid-cols-3 gap-2 pt-2 border-t border-[#32251a] text-xs">
+            <div className="grid grid-cols-3 gap-2 pt-2 border-t border-[#262c34] text-xs">
               <div>
-                <span className="text-[#9c8262]">Points</span>
-                <div className="font-semibold text-[#fff8eb] mt-0.5">{profile.totalPoints}</div>
+                <span className="text-slate-500">Points</span>
+                <div className="font-semibold text-slate-100 mt-0.5">{profile.totalPoints}</div>
               </div>
               <div>
-                <span className="text-[#9c8262]">Unlocked</span>
-                <div className="font-semibold text-[#fff8eb] mt-0.5">{profile.totalVariationsUnlocked}</div>
+                <span className="text-slate-500">Unlocked</span>
+                <div className="font-semibold text-slate-100 mt-0.5">{profile.totalVariationsUnlocked}</div>
               </div>
               <div>
-                <span className="text-[#9c8262]">Last active</span>
-                <div className="font-semibold text-[#fff8eb] mt-0.5">
+                <span className="text-slate-500">Last active</span>
+                <div className="font-semibold text-slate-100 mt-0.5">
                   {profile.lastActiveDate
                     ? new Date(`${profile.lastActiveDate}T00:00:00`).toLocaleDateString([], { dateStyle: 'medium' })
                     : 'Not recorded'}
@@ -281,44 +281,44 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
             {stats.map(({ label, value, icon: Icon }) => (
               <div
                 key={label}
-                className="rounded border border-[#3f3022] bg-[#18120c] p-3"
+                className="rounded border border-[#2f3640] bg-[#16191d] p-3"
               >
-                <div className="flex items-center justify-between text-[#c7ad8a] mb-1">
+                <div className="flex items-center justify-between text-slate-400 mb-1">
                   <span className="text-[11px]">{label}</span>
-                  <Icon className="h-3.5 w-3.5 text-[#b58863]" />
+                  <Icon className="h-3.5 w-3.5 text-slate-400" />
                 </div>
-                <p className="text-lg font-semibold text-[#fff8eb]">{value}</p>
+                <p className="text-lg font-semibold text-slate-100">{value}</p>
               </div>
             ))}
           </div>
 
           {/* Account Activity */}
           <div className="grid gap-3 sm:grid-cols-2 text-xs">
-            <div className="rounded border border-[#3f3022] bg-[#18120c] p-3.5 space-y-2">
-              <h3 className="text-[11px] font-semibold uppercase tracking-wider text-[#ebd3a8]">
+            <div className="rounded border border-[#2f3640] bg-[#16191d] p-3.5 space-y-2">
+              <h3 className="text-[11px] font-semibold uppercase tracking-wider text-teal-300">
                 Account Activity
               </h3>
-              <p className="text-[#c7ad8a]">
-                Created: <span className="text-[#fff8eb]">{formatDate(profile.createdAt)}</span>
+              <p className="text-slate-400">
+                Created: <span className="text-slate-100">{formatDate(profile.createdAt)}</span>
               </p>
-              <p className="text-[#c7ad8a]">
-                Last login: <span className="text-[#fff8eb]">{formatDate(profile.lastLoginAt)}</span>
+              <p className="text-slate-400">
+                Last login: <span className="text-slate-100">{formatDate(profile.lastLoginAt)}</span>
               </p>
             </div>
 
-            <div className="rounded border border-[#3f3022] bg-[#18120c] p-3.5 space-y-2">
-              <h3 className="text-[11px] font-semibold uppercase tracking-wider text-[#ebd3a8]">
+            <div className="rounded border border-[#2f3640] bg-[#16191d] p-3.5 space-y-2">
+              <h3 className="text-[11px] font-semibold uppercase tracking-wider text-teal-300">
                 Online Record
               </h3>
-              <p className="text-[#c7ad8a]">
-                Wins: <span className="text-[#fff8eb] font-semibold">{profile.onlineGames.wins}</span> · Losses:{' '}
-                <span className="text-[#fff8eb] font-semibold">{profile.onlineGames.losses}</span> · Draws:{' '}
-                <span className="text-[#fff8eb] font-semibold">{profile.onlineGames.draws}</span>
+              <p className="text-slate-400">
+                Wins: <span className="text-slate-100 font-semibold">{profile.onlineGames.wins}</span> · Losses:{' '}
+                <span className="text-slate-100 font-semibold">{profile.onlineGames.losses}</span> · Draws:{' '}
+                <span className="text-slate-100 font-semibold">{profile.onlineGames.draws}</span>
               </p>
               <button
                 type="button"
                 onClick={onStartOnlineGame}
-                className="inline-flex items-center gap-1.5 rounded border border-[#c93b32] bg-[#231a12] hover:bg-[#c93b32] px-3 py-1.5 text-xs font-semibold text-[#fff8eb] transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded border border-[#6b85ad] bg-[#1e2228] hover:bg-[#2f8f91] px-3 py-1.5 text-xs font-semibold text-slate-100 transition-colors cursor-pointer"
               >
                 <Swords className="h-3.5 w-3.5" />
                 <span>Play Online Match</span>
@@ -334,14 +334,14 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
             role="dialog"
             aria-modal="true"
             aria-labelledby="choose-chess-avatar-title"
-            className="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded border border-[#523e2c] bg-[#231a12] p-5 shadow-2xl"
+            className="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded border border-[#3c4552] bg-[#1e2228] p-5 shadow-2xl"
           >
             <div className="mb-4 flex items-start justify-between gap-3">
               <div>
-                <h3 id="choose-chess-avatar-title" className="text-base font-semibold text-[#fff8eb]">
+                <h3 id="choose-chess-avatar-title" className="text-base font-semibold text-slate-100">
                   Choose a Chess Avatar
                 </h3>
-                <p className="mt-0.5 text-xs text-[#c7ad8a]">
+                <p className="mt-0.5 text-xs text-slate-400">
                   Select one of {chessAvatars.length} profile pictures.
                 </p>
               </div>
@@ -352,7 +352,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                   setIsAvatarPickerOpen(false);
                 }}
                 aria-label="Close avatar choices"
-                className="rounded p-1.5 text-[#c7ad8a] hover:bg-[#2e2318] hover:text-white cursor-pointer"
+                className="rounded p-1.5 text-slate-400 hover:bg-[#262c34] hover:text-white cursor-pointer"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -369,23 +369,23 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                   aria-pressed={pendingAvatarId === avatar.id}
                   className={`flex flex-col items-center gap-2 rounded border p-2.5 transition-colors cursor-pointer ${
                     pendingAvatarId === avatar.id
-                      ? 'border-[#e6b422] bg-[#2e2318]'
-                      : 'border-[#3f3022] bg-[#18120c] hover:border-[#b58863]'
+                      ? 'border-[#3b9a9c] bg-[#262c34]'
+                      : 'border-[#2f3640] bg-[#16191d] hover:border-[#4cb0b2]'
                   }`}
                 >
                   <img src={getChessAvatarDataUrl(avatar.id)} alt="" className="h-14 w-14 rounded" />
-                  <span className="text-center text-[11px] font-medium text-[#f3e3c8]">{avatar.name}</span>
+                  <span className="text-center text-[11px] font-medium text-slate-200">{avatar.name}</span>
                 </button>
               ))}
             </div>
-            <div className="mt-4 flex justify-end gap-2 border-t border-[#3f3022] pt-3">
+            <div className="mt-4 flex justify-end gap-2 border-t border-[#2f3640] pt-3">
               <button
                 type="button"
                 onClick={() => {
                   setPendingAvatarId(null);
                   setIsAvatarPickerOpen(false);
                 }}
-                className="rounded border border-[#3f3022] bg-[#18120c] px-3.5 py-1.5 text-xs font-medium text-[#c7ad8a] hover:text-white cursor-pointer"
+                className="rounded border border-[#2f3640] bg-[#16191d] px-3.5 py-1.5 text-xs font-medium text-slate-400 hover:text-white cursor-pointer"
               >
                 Cancel
               </button>
@@ -393,7 +393,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                 type="button"
                 onClick={() => setIsAvatarConfirmationOpen(true)}
                 disabled={!pendingAvatarId}
-                className="rounded bg-[#e6b422] px-4 py-1.5 text-xs font-bold text-[#18120c] hover:bg-[#f2c641] disabled:opacity-40 cursor-pointer"
+                className="rounded bg-[#2f8f91] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[#3aa4a6] disabled:opacity-40 cursor-pointer"
               >
                 Continue
               </button>
@@ -408,27 +408,27 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
             role="alertdialog"
             aria-modal="true"
             aria-labelledby="confirm-chess-avatar-title"
-            className="w-full max-w-sm rounded border border-[#523e2c] bg-[#231a12] p-5 text-center shadow-2xl"
+            className="w-full max-w-sm rounded border border-[#3c4552] bg-[#1e2228] p-5 text-center shadow-2xl"
           >
             <img src={getChessAvatarDataUrl(pendingAvatarId)} alt="" className="mx-auto mb-3 h-20 w-20 rounded" />
-            <h3 id="confirm-chess-avatar-title" className="text-base font-semibold text-[#fff8eb]">
+            <h3 id="confirm-chess-avatar-title" className="text-base font-semibold text-slate-100">
               Use this avatar?
             </h3>
-            <p className="mt-1.5 text-xs text-[#c7ad8a]">
+            <p className="mt-1.5 text-xs text-slate-400">
               Set {chessAvatars.find((avatar) => avatar.id === pendingAvatarId)?.name} as your profile picture?
             </p>
             <div className="mt-4 flex justify-center gap-2">
               <button
                 type="button"
                 onClick={() => setIsAvatarConfirmationOpen(false)}
-                className="rounded border border-[#3f3022] bg-[#18120c] px-3.5 py-1.5 text-xs font-medium text-[#c7ad8a] hover:text-white cursor-pointer"
+                className="rounded border border-[#2f3640] bg-[#16191d] px-3.5 py-1.5 text-xs font-medium text-slate-400 hover:text-white cursor-pointer"
               >
                 Back
               </button>
               <button
                 type="button"
                 onClick={confirmAvatarChoice}
-                className="rounded bg-[#e6b422] px-4 py-1.5 text-xs font-bold text-[#18120c] hover:bg-[#f2c641] cursor-pointer"
+                className="rounded bg-[#2f8f91] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[#3aa4a6] cursor-pointer"
               >
                 Confirm
               </button>

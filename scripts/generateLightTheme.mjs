@@ -108,7 +108,16 @@ function declFor(kind, value, alphaRaw, { hover, ctx }) {
 
   if (kind === 'text') {
     if (value === 'white') return `color: ${hover ? 'var(--lm-text-strong)' : 'var(--lm-text)'} !important`;
-    if (hex) return brightness(hex) >= 150 && chroma(hex) >= 40 ? `color: var(--lm-purple) !important` : null;
+    if (hex) {
+      const b = brightness(hex);
+      const c = chroma(hex);
+      // Any light hex text (e.g. #fff8eb, #f3e3c8, #e6edf3, #9ca3af) becomes dark readable ink in light mode
+      if (b >= 210) return `color: ${hover ? 'var(--lm-text-strong)' : 'var(--lm-text-1)'} !important`;
+      if (b >= 165) return `color: ${hover ? 'var(--lm-text-strong)' : 'var(--lm-text-2)'} !important`;
+      if (b >= 120 && c < 55) return `color: var(--lm-text-3) !important`;
+      if (b >= 135 && c >= 55) return `color: var(--lm-teal) !important`;
+      return null;
+    }
     if (isNeutral && NEUTRAL_TEXT[shade]) return `color: var(--lm-text-${NEUTRAL_TEXT[shade]}) !important`;
     if (isHue && shade <= 500) return `color: var(--lm-${family}) !important`;
     return null;
@@ -117,7 +126,7 @@ function declFor(kind, value, alphaRaw, { hover, ctx }) {
   if (kind === 'border' || kind === 'ring') {
     const prop = kind === 'border' ? 'border-color' : '--tw-ring-color';
     if (value === 'white') return `${prop}: rgb(var(--lm-ink-rgb) / ${((alpha ?? 100) * 0.6) / 100}) !important`;
-    if (hex) return brightness(hex) < 60 && chroma(hex) < 24 ? `${prop}: var(--lm-border) !important` : null;
+    if (hex) return brightness(hex) < 88 && chroma(hex) < 28 ? `${prop}: var(--lm-border) !important` : null;
     if (kind === 'border' && isNeutral && NEUTRAL_BORDER[shade]) return `${prop}: ${NEUTRAL_BORDER[shade]} !important`;
     if (isHue && shade >= 300) {
       const a = alpha == null ? 1 : Math.min(0.9, (alpha / 100) * 1.3);

@@ -242,7 +242,7 @@ export const Chessboard: React.FC<ChessboardProps> = ({
     <div
       ref={boardRef}
       id="chessboard-container"
-      className={`relative select-none aspect-square w-full max-w-[560px] mx-auto rounded-[3px] shadow-md border border-[#523e2c] overflow-hidden bg-[#231a12] ${
+      className={`relative select-none aspect-square w-full max-w-[560px] mx-auto rounded-[3px] shadow-md border border-[#3c4552] overflow-hidden bg-[#1e2228] ${
         interactive ? 'touch-none' : ''
       } ${className}`}
       style={

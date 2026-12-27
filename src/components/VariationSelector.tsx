@@ -74,8 +74,8 @@ export const VariationSelector: React.FC<VariationSelectorProps> = ({
               }}
               className={`text-left p-3 rounded border transition-colors flex flex-col justify-between cursor-pointer ${
                 isSelected
-                  ? 'bg-[#e6b422]/15 border-[#e6b422]'
-                  : 'bg-[#18120c] border-[#3f3022] hover:bg-[#2e2318] hover:border-[#b58863]'
+                  ? 'bg-[#3b9a9c]/15 border-[#3b9a9c]'
+                  : 'bg-[#16191d] border-[#2f3640] hover:bg-[#262c34] hover:border-[#4cb0b2]'
               }`}
             >
               <div>
@@ -110,7 +110,7 @@ export const VariationSelector: React.FC<VariationSelectorProps> = ({
                 ) : isCompleted ? (
                   <span
                     data-testid={`variation-completed-${v.id}`}
-                    className="inline-flex items-center gap-1 font-medium text-[#e6b422]"
+                    className="inline-flex items-center gap-1 font-medium text-teal-400"
                   >
                     <span className="h-1.5 w-1.5 rounded-full bg-[#e6b422]" />
                     <span>Done</span>

@@ -42,7 +42,7 @@ export const AllOpeningsScreen: React.FC<AllOpeningsScreenProps> = ({
           <button
             type="button"
             onClick={onBack}
-            className="rounded border border-[#3f3022] bg-[#231a12] p-2 text-[#c7ad8a] transition-colors hover:bg-[#2e2318] hover:text-[#fff8eb] cursor-pointer"
+            className="rounded border border-[#2f3640] bg-[#1e2228] p-2 text-slate-400 transition-colors hover:bg-[#262c34] hover:text-slate-100 cursor-pointer"
             aria-label="Back to main screen"
           >
             <ArrowLeft className="h-4 w-4" />
@@ -59,18 +59,18 @@ export const AllOpeningsScreen: React.FC<AllOpeningsScreenProps> = ({
       </div>
 
       {/* Search & Side Filter Bar */}
-      <div className="flex flex-col gap-2.5 rounded border border-[#3f3022] bg-[#231a12] p-2.5 sm:flex-row sm:items-center">
+      <div className="flex flex-col gap-2.5 rounded border border-[#2f3640] bg-[#1e2228] p-2.5 sm:flex-row sm:items-center">
         <label className="relative min-w-0 flex-1">
-          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#9c8262]" />
+          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
           <input
             id="all-openings-search"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             placeholder="Filter by opening name, ECO code, or category..."
-            className="w-full rounded border border-[#3f3022] bg-[#140e09] py-2 pl-9 pr-3 text-sm text-[#f3e3c8] outline-none placeholder:text-[#7d664c] focus:border-[#e6b422]"
+            className="w-full rounded border border-[#2f3640] bg-[#13161a] py-2 pl-9 pr-3 text-sm text-slate-200 outline-none placeholder:text-slate-500 focus:border-[#3b9a9c]"
           />
         </label>
-        <div className="flex rounded border border-[#3f3022] bg-[#140e09] p-0.5">
+        <div className="flex rounded border border-[#2f3640] bg-[#13161a] p-0.5">
           {(['all', 'white', 'black'] as const).map((filter) => (
             <button
               key={filter}
@@ -78,7 +78,7 @@ export const AllOpeningsScreen: React.FC<AllOpeningsScreenProps> = ({
               onClick={() => setSide(filter)}
               aria-pressed={side === filter}
               className={`rounded-xs px-3 py-1.5 text-xs font-medium capitalize transition-colors cursor-pointer ${
-                side === filter ? 'bg-[#b58863] text-[#18120c] font-bold' : 'text-[#c7ad8a] hover:text-[#fff8eb]'
+                side === filter ? 'bg-[#2f8f91] text-white font-bold' : 'text-slate-400 hover:text-slate-100'
               }`}
             >
               {filter === 'all' ? 'All' : filter === 'white' ? 'White' : 'Black'}
@@ -104,7 +104,7 @@ export const AllOpeningsScreen: React.FC<AllOpeningsScreenProps> = ({
               key={opening.id}
               type="button"
               onClick={() => onSelectOpening(opening.id)}
-              className="group flex flex-col justify-between rounded border border-[#3f3022] bg-[#231a12] p-3.5 text-left transition-colors hover:bg-[#2e2318] hover:border-[#e6b422] cursor-pointer"
+              className="group flex flex-col justify-between rounded border border-[#2f3640] bg-[#1e2228] p-3.5 text-left transition-colors hover:bg-[#262c34] hover:border-[#4cb0b2] cursor-pointer"
             >
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
@@ -144,7 +144,7 @@ export const AllOpeningsScreen: React.FC<AllOpeningsScreenProps> = ({
                 ) : restrictedVariations ? (
                   <span className="text-[#a3a09a]">{restrictedVariations} pro lines</span>
                 ) : (
-                  <span className="text-[#e6b422]">Open</span>
+                  <span className="text-teal-400">Open</span>
                 )}
               </div>
             </button>
@@ -213,7 +213,7 @@ export const OpeningVariationsScreen: React.FC<OpeningVariationsScreenProps> = (
       </div>
     )}
 
-    <div className="rounded border border-[#3f3022] bg-[#231a12] p-3.5">
+    <div className="rounded border border-[#2f3640] bg-[#1e2228] p-3.5">
       <VariationSelector
         variations={opening.variations}
         openingId={opening.id}
