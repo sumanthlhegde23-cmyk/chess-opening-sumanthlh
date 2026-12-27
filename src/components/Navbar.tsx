@@ -5,11 +5,11 @@ import {
   VolumeX,
   Palette,
   HelpCircle,
-  Sparkles,
+  MessageSquare,
   Crown,
   Moon,
   Sun,
-  MoreVertical,
+  Settings,
   Check,
   Search,
   GraduationCap,
@@ -31,6 +31,10 @@ import { chessAudio, SOUND_SYSTEMS, SoundSystemDefinition } from '../utils/sound
 export type LanguageCode = string;
 
 interface NavbarProps {
+  activeScreen?: 'home' | 'openings' | 'variations' | 'study';
+  onNavigateScreen?: (screen: 'home' | 'openings' | 'variations' | 'study') => void;
+  onOpenPractice?: () => void;
+  onOpenOnline?: () => void;
   flipped: boolean;
   onToggleFlip: () => void;
   colorMode: 'dark' | 'light';
@@ -60,6 +64,10 @@ interface NavbarProps {
 type MenuScreen = 'main' | 'language' | 'board_root' | 'board_theme' | 'sound_setting';
 
 export const Navbar: React.FC<NavbarProps> = ({
+  activeScreen = 'home',
+  onNavigateScreen,
+  onOpenPractice,
+  onOpenOnline,
   flipped,
   onToggleFlip,
   colorMode,
@@ -127,29 +135,26 @@ export const Navbar: React.FC<NavbarProps> = ({
     const vh = window.innerHeight || document.documentElement.clientHeight;
     const margin = 8;
 
-    // Panel width responsive clamping (up to 340px)
     const availableWidth = Math.max(200, vw - margin * 2);
-    const panelWidth = Math.min(340, availableWidth);
+    const panelWidth = Math.min(320, availableWidth);
 
     let left = rect.right - panelWidth;
-    if (left < margin) {
-      left = margin;
-    }
+    if (left < margin) left = margin;
     if (left + panelWidth > vw - margin) {
       left = Math.max(margin, vw - margin - panelWidth);
     }
 
-    let top = rect.bottom + 8;
+    let top = rect.bottom + 6;
     const spaceBelow = vh - top - margin;
-    const spaceAbove = rect.top - margin - 8;
+    const spaceAbove = rect.top - margin - 6;
     let maxHeight = spaceBelow;
 
     if (spaceBelow < 280 && spaceAbove > spaceBelow) {
-      const desiredHeight = Math.min(520, spaceAbove);
-      top = Math.max(margin, rect.top - desiredHeight - 8);
+      const desiredHeight = Math.min(500, spaceAbove);
+      top = Math.max(margin, rect.top - desiredHeight - 6);
       maxHeight = desiredHeight;
     } else {
-      maxHeight = Math.min(540, spaceBelow);
+      maxHeight = Math.min(520, spaceBelow);
     }
 
     setPanelPlacement({
@@ -157,7 +162,7 @@ export const Navbar: React.FC<NavbarProps> = ({
       top: `${Math.round(top)}px`,
       left: `${Math.round(left)}px`,
       width: `${Math.round(panelWidth)}px`,
-      maxWidth: `calc(100vw - ${margin * 2}px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px))`,
+      maxWidth: `calc(100vw - ${margin * 2}px)`,
       maxHeight: `${Math.round(Math.max(260, maxHeight))}px`,
       zIndex: 100,
     });
@@ -211,116 +216,163 @@ export const Navbar: React.FC<NavbarProps> = ({
     chessAudio.playMove(sysId);
   };
 
-  return (
-    <header id="app-navbar" className="bg-[#12141a] border-b border-zinc-800/80 sticky top-0 z-40">
-      <div className="max-w-7xl mx-auto px-3 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-        {/* Brand identity */}
-        <div className="flex w-full min-w-0 items-center gap-3 xl:w-auto xl:flex-1">
-          <div className="w-9 h-9 rounded-lg bg-gradient-to-br from-amber-400 to-amber-600 flex items-center justify-center text-zinc-950 shadow-md shadow-amber-950/40">
-            <Crown className="w-5 h-5 fill-current" />
-          </div>
-          <div>
-            <div className="flex items-center gap-2">
-              <h1 className="whitespace-nowrap text-sm font-bold text-zinc-100 tracking-tight sm:text-base">
-                Prof.Chess
-              </h1>
-              <span className="hidden lg:inline-block px-2 py-0.5 text-[10px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30 rounded-full">
-                32 Openings • 384 Variations
-              </span>
-            </div>
-            <p className="text-[11px] text-zinc-400 hidden sm:block">
-              16 White & 16 Black Openings with 12 variations each & move-by-move master explanations
-            </p>
-          </div>
-        </div>
+  const navLinkClass = (isActive: boolean) =>
+    `px-3 h-full inline-flex items-center text-[13px] font-medium tracking-wide uppercase transition-colors border-b-2 cursor-pointer ${
+      isActive
+        ? 'text-white border-[#629924]'
+        : 'text-[#bababa] border-transparent hover:text-white hover:bg-[#302e2c]'
+    }`;
 
-        {/* Global Toolbar Controls */}
-        <div className="flex w-full flex-wrap items-center justify-between gap-1 sm:gap-2 xl:w-auto xl:flex-initial xl:justify-end">
-          {/* Go Premium Button */}
+  return (
+    <header
+      id="app-navbar"
+      className="bg-[#262421] border-b border-[#383530] sticky top-0 z-40"
+    >
+      <div className="max-w-[1360px] mx-auto px-3 sm:px-5 h-13 flex items-center justify-between gap-2">
+        {/* Left: Brand + Lichess-style Primary Navigation */}
+        <div className="flex items-center h-full gap-1 sm:gap-4 min-w-0">
           <button
-            id="navbar-go-premium-btn"
-            onClick={onOpenPremium}
-            title="Go Premium - Lifetime & 3-Year Membership (₹999 / ₹699)"
-            className="flex items-center gap-1.5 px-2 sm:px-3 py-1.5 rounded-lg bg-gradient-to-r from-amber-500/20 via-yellow-500/25 to-amber-600/20 hover:from-amber-500/35 hover:to-yellow-500/35 border border-amber-500/60 hover:border-amber-400 text-amber-300 hover:text-amber-200 text-xs font-bold transition-all shadow-sm shadow-amber-950/20 group cursor-pointer"
+            type="button"
+            onClick={() => onNavigateScreen?.('home')}
+            className="flex items-center gap-2 pr-2 text-left cursor-pointer group shrink-0"
+            title="Prof.Chess Home"
           >
-            <Crown className="w-3.5 h-3.5 text-amber-400 group-hover:scale-110 transition-transform fill-amber-400/20" />
-            <span className="hidden tracking-tight sm:inline">Go Premium</span>
-            <span className="hidden px-1.5 py-0.2 rounded text-[9px] font-extrabold bg-amber-500 text-zinc-950 uppercase tracking-wider lg:inline-block">
-              ₹999 / ₹699
+            <svg
+              viewBox="0 0 32 32"
+              className="w-6 h-6 text-[#eceae6] group-hover:text-white transition-colors"
+              fill="currentColor"
+              aria-hidden="true"
+            >
+              <path d="M9 26h14v2H9v-2zm1.5-3h11l-.8-3.2c1.8-1.4 2.8-3.6 2.8-6.3 0-4.2-3.2-7.5-7.5-7.5-1.1 0-2.1.2-3 .6L11.2 5 9.8 6.4l1.1 1.4C9.1 9.2 8 11.2 8 13.5c0 2.5 1.1 4.8 2.9 6.3L10.5 23zm5.5-14.5c2.6 0 4.6 2 4.6 4.7 0 2.1-1.1 3.7-2.8 4.4H14c-1.5-.8-2.6-2.4-2.6-4.4 0-2.7 2-4.7 4.6-4.7z" />
+            </svg>
+            <span className="text-[17px] font-semibold tracking-tight text-white">
+              Prof<span className="text-[#bababa] font-normal">.Chess</span>
             </span>
           </button>
 
-          {/* Flip Board Button */}
+          {/* Top Navigation Tabs (Desktop) */}
+          <nav aria-label="Primary" className="hidden md:flex items-center h-full">
+            <button
+              type="button"
+              onClick={() => onNavigateScreen?.('home')}
+              className={navLinkClass(activeScreen === 'home')}
+            >
+              Play
+            </button>
+            <button
+              type="button"
+              onClick={() => onNavigateScreen?.('openings')}
+              className={navLinkClass(activeScreen === 'openings' || activeScreen === 'variations')}
+            >
+              Openings
+            </button>
+            <button
+              type="button"
+              onClick={() => onNavigateScreen?.('study')}
+              className={navLinkClass(activeScreen === 'study')}
+            >
+              Analysis
+            </button>
+            {onOpenPractice && (
+              <button
+                type="button"
+                onClick={onOpenPractice}
+                className={navLinkClass(false)}
+              >
+                Practice
+              </button>
+            )}
+            {onOpenOnline && (
+              <button
+                type="button"
+                onClick={onOpenOnline}
+                className={navLinkClass(false)}
+              >
+                Online
+              </button>
+            )}
+          </nav>
+        </div>
+
+        {/* Right: Clean Utility Controls */}
+        <div className="flex items-center gap-0.5 sm:gap-1 shrink-0">
+          {/* AI Coach Button */}
+          {onOpenChatAi && (
+            <button
+              id="navbar-chat-with-ai-btn"
+              type="button"
+              onClick={onOpenChatAi}
+              title="Ask AI Chess Coach"
+              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded text-xs font-medium text-[#bababa] hover:text-white hover:bg-[#302e2c] transition-colors cursor-pointer"
+            >
+              <MessageSquare className="w-4 h-4 text-[#629924]" />
+              <span className="hidden lg:inline">Coach</span>
+            </button>
+          )}
+
+          {/* Flip Board */}
           <button
             id="navbar-flip-board-btn"
+            type="button"
             onClick={onToggleFlip}
             title={flipped ? 'Flip to White Perspective' : 'Flip to Black Perspective'}
-            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#181a20] border border-zinc-800 hover:bg-[#20242e] text-zinc-300 text-xs font-medium transition-colors cursor-pointer"
+            className="p-2 rounded text-[#bababa] hover:text-white hover:bg-[#302e2c] transition-colors cursor-pointer"
           >
-            <Repeat className="w-3.5 h-3.5 text-amber-400" />
-            <span className="hidden sm:inline">{flipped ? 'Black POV' : 'White POV'}</span>
+            <Repeat className="w-4 h-4" />
           </button>
 
-          {/* Color Mode Toggle */}
-          <button
-            id="navbar-color-mode-toggle"
-            type="button"
-            onClick={onToggleColorMode}
-            title={`Switch to ${colorMode === 'dark' ? 'light' : 'dark'} mode`}
-            aria-label={`Switch to ${colorMode === 'dark' ? 'light' : 'dark'} mode`}
-            className="p-1.5 rounded-lg bg-[#181a20] border border-zinc-800 hover:bg-[#20242e] text-zinc-300 transition-colors cursor-pointer"
-          >
-            {colorMode === 'dark' ? (
-              <Sun className="w-4 h-4 text-amber-400" />
-            ) : (
-              <Moon className="w-4 h-4 text-cyan-600" />
-            )}
-          </button>
-
-          {/* Sound & AI Voice Coach Toggle */}
+          {/* Sound Toggle */}
           <button
             id="navbar-sound-toggle-btn"
             type="button"
             onClick={onToggleSound}
             aria-pressed={soundEnabled}
-            title={soundEnabled ? 'Sound & Voice: ON (Click to Mute)' : 'Sound & Voice: OFF (Click to Enable)'}
-            className={`p-1.5 rounded-lg border transition-colors cursor-pointer ${
+            title={soundEnabled ? 'Sound & Voice: ON' : 'Sound & Voice: OFF'}
+            className={`p-2 rounded transition-colors cursor-pointer ${
               soundEnabled
-                ? 'bg-amber-500/15 border-amber-500/40 text-amber-300 hover:bg-amber-500/25'
-                : 'bg-[#181a20] border-zinc-800 hover:bg-[#20242e] text-zinc-500 hover:text-zinc-300'
+                ? 'text-[#eceae6] hover:bg-[#302e2c]'
+                : 'text-[#78756f] hover:text-[#bababa] hover:bg-[#302e2c]'
             }`}
           >
-            {soundEnabled ? (
-              <Volume2 className="w-4 h-4 text-amber-400" />
-            ) : (
-              <VolumeX className="w-4 h-4 text-zinc-500" />
-            )}
+            {soundEnabled ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
           </button>
 
-          {/* Help & Guide Modal Trigger */}
+          {/* Dark / Light Mode Toggle */}
+          <button
+            id="navbar-color-mode-toggle"
+            type="button"
+            onClick={onToggleColorMode}
+            title={`Switch to ${colorMode === 'dark' ? 'light' : 'dark'} theme`}
+            aria-label={`Switch to ${colorMode === 'dark' ? 'light' : 'dark'} theme`}
+            className="p-2 rounded text-[#bababa] hover:text-white hover:bg-[#302e2c] transition-colors cursor-pointer"
+          >
+            {colorMode === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+          </button>
+
+          {/* Help */}
           <button
             id="navbar-help-btn"
+            type="button"
             onClick={onOpenHelp}
-            title="Study Guide & Repertoire Tips"
-            className="p-1.5 rounded-lg bg-[#181a20] border border-zinc-800 hover:bg-[#20242e] text-zinc-300 transition-colors cursor-pointer"
+            title="Study Guide"
+            className="hidden sm:inline-flex p-2 rounded text-[#bababa] hover:text-white hover:bg-[#302e2c] transition-colors cursor-pointer"
           >
-            <HelpCircle className="w-4 h-4 text-zinc-400 hover:text-amber-400" />
+            <HelpCircle className="w-4 h-4" />
           </button>
 
-          {/* Chat with AI Floating Window Trigger */}
-          {onOpenChatAi && (
-            <button
-              id="navbar-chat-with-ai-btn"
-              onClick={onOpenChatAi}
-              title="Chat with AI - Grandmaster Chess Assistant"
-              className="flex items-center gap-1.5 px-2 sm:px-3 py-1.5 rounded-lg bg-gradient-to-r from-amber-500/25 via-yellow-500/20 to-amber-600/25 hover:from-amber-500/40 hover:to-yellow-500/40 border border-amber-500/60 hover:border-amber-400 text-amber-300 hover:text-amber-200 text-xs font-bold transition-all shadow-sm shadow-amber-950/20 group cursor-pointer"
-            >
-              <Sparkles className="w-3.5 h-3.5 text-amber-400 group-hover:rotate-12 transition-transform" />
-              <span className="hidden tracking-tight lg:inline">Chat with AI</span>
-            </button>
-          )}
+          {/* Subtle Upgrade / Patron Icon */}
+          <button
+            id="navbar-go-premium-btn"
+            type="button"
+            onClick={onOpenPremium}
+            title="Upgrade Plan"
+            className="flex items-center gap-1 px-2 py-1.5 rounded text-xs font-medium text-[#d5a84c] hover:bg-[#302e2c] transition-colors cursor-pointer"
+          >
+            <Crown className="w-4 h-4" />
+            <span className="hidden xl:inline">Pro</span>
+          </button>
 
-          {/* Three Dots Menu: Contains 4 options (App Tour, Chess Basics, Language Setting, Board Setting) */}
+          {/* Settings Menu */}
           <details
             ref={languageMenuRef}
             id="navbar-language-menu"
@@ -342,35 +394,72 @@ export const Navbar: React.FC<NavbarProps> = ({
             <summary
               aria-label="Open settings and options menu"
               aria-controls="navbar-language-menu-panel"
-              title="Menu & Settings"
-              className="flex list-none cursor-pointer items-center justify-center rounded-lg border border-zinc-800 bg-[#181a20] p-1.5 text-zinc-300 transition-colors hover:bg-[#20242e] [&::-webkit-details-marker]:hidden"
+              title="Settings"
+              className="flex list-none cursor-pointer items-center justify-center rounded p-2 text-[#bababa] transition-colors hover:text-white hover:bg-[#302e2c] [&::-webkit-details-marker]:hidden"
             >
-              <MoreVertical className="h-4 w-4" />
+              <Settings className="h-4 w-4" />
             </summary>
             <div
               id="navbar-language-menu-panel"
               style={{
                 ...panelPlacement,
-                backgroundColor: 'var(--bg-surface, #181a20)',
-                borderColor: 'var(--border-color, #3f3f46)',
-                color: 'var(--text-color, #f4f4f5)',
+                backgroundColor: 'var(--bg-surface, #262421)',
+                borderColor: 'var(--border-color, #383530)',
+                color: 'var(--text-color, #eceae6)',
               }}
-              className="rounded-xl border p-2 shadow-2xl overflow-hidden flex flex-col animate-fadeIn select-none"
+              className="rounded border p-2 shadow-xl overflow-hidden flex flex-col select-none"
             >
-              {/* SCREEN 1: MAIN MENU (4 Buttons: App Tour, Chess Basics, Language Setting, Board Setting) */}
+              {/* SCREEN 1: MAIN MENU */}
               {menuScreen === 'main' && (
-                <div className="flex flex-col gap-1.5">
+                <div className="flex flex-col gap-1">
                   <div
-                    className="px-2 py-1 text-[11px] font-bold uppercase tracking-wider text-zinc-400 border-b pb-1.5 mb-0.5"
+                    className="px-2 py-1 text-[11px] font-semibold uppercase tracking-wider border-b pb-1.5 mb-0.5"
                     style={{
-                      color: 'var(--text-color-muted, #a1a1aa)',
-                      borderColor: 'var(--border-color, #3f3f46)',
+                      color: 'var(--text-color-muted, #a3a09a)',
+                      borderColor: 'var(--border-color, #383530)',
                     }}
                   >
-                    Settings & Demos
+                    Preferences
                   </div>
 
-                  {/* 1st Button: App Tour */}
+                  <button
+                    id="menu-btn-language-setting"
+                    type="button"
+                    onClick={() => setMenuScreen('language')}
+                    className="flex w-full items-center justify-between rounded px-2.5 py-2 text-left transition-colors hover:bg-[#302e2c] cursor-pointer"
+                  >
+                    <div className="flex items-center gap-2.5">
+                      <Globe className="h-4 w-4 text-[#bababa]" />
+                      <div>
+                        <div className="text-xs font-medium">Language</div>
+                        <div className="text-[11px]" style={{ color: 'var(--text-color-muted, #a3a09a)' }}>
+                          {currentLanguageObj.nativeName}
+                        </div>
+                      </div>
+                    </div>
+                    <ChevronRight className="h-4 w-4 opacity-60" />
+                  </button>
+
+                  <button
+                    id="menu-btn-board-setting"
+                    type="button"
+                    onClick={() => setMenuScreen('board_root')}
+                    className="flex w-full items-center justify-between rounded px-2.5 py-2 text-left transition-colors hover:bg-[#302e2c] cursor-pointer"
+                  >
+                    <div className="flex items-center gap-2.5">
+                      <Sliders className="h-4 w-4 text-[#bababa]" />
+                      <div>
+                        <div className="text-xs font-medium">Board & Sound</div>
+                        <div className="text-[11px]" style={{ color: 'var(--text-color-muted, #a3a09a)' }}>
+                          {currentBoardThemeObj.name} · {currentSoundSystemObj.name}
+                        </div>
+                      </div>
+                    </div>
+                    <ChevronRight className="h-4 w-4 opacity-60" />
+                  </button>
+
+                  <div className="my-1 border-t" style={{ borderColor: 'var(--border-color, #383530)' }} />
+
                   <button
                     id="menu-btn-app-tour"
                     type="button"
@@ -378,23 +467,15 @@ export const Navbar: React.FC<NavbarProps> = ({
                       onReplayAppTour();
                       closeMenu();
                     }}
-                    className="flex w-full items-center justify-between rounded-lg border border-amber-500/25 bg-amber-500/10 px-3 py-2.5 text-left transition-all hover:bg-amber-500/20 hover:border-amber-400/50 cursor-pointer group"
+                    className="flex w-full items-center justify-between rounded px-2.5 py-2 text-left transition-colors hover:bg-[#302e2c] cursor-pointer"
                   >
                     <div className="flex items-center gap-2.5">
-                      <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-amber-500/20 text-amber-400 group-hover:scale-105 transition-transform">
-                        <GraduationCap className="h-4 w-4" />
-                      </div>
-                      <div>
-                        <div className="text-xs font-bold text-amber-300">1. App Tour</div>
-                        <div className="text-[10px] text-zinc-400" style={{ color: 'var(--text-color-muted, #a1a1aa)' }}>
-                          Interactive guided walkthrough
-                        </div>
-                      </div>
+                      <GraduationCap className="h-4 w-4 text-[#bababa]" />
+                      <span className="text-xs font-medium">App Tour</span>
                     </div>
-                    <ChevronRight className="h-4 w-4 text-amber-400/70 group-hover:text-amber-300 group-hover:translate-x-0.5 transition-all" />
+                    <ChevronRight className="h-4 w-4 opacity-60" />
                   </button>
 
-                  {/* 2nd Button: Chess Basics */}
                   <button
                     id="menu-btn-chess-basics"
                     type="button"
@@ -402,130 +483,59 @@ export const Navbar: React.FC<NavbarProps> = ({
                       onReplayChessBasics();
                       closeMenu();
                     }}
-                    className="flex w-full items-center justify-between rounded-lg border px-3 py-2.5 text-left transition-all hover:opacity-95 cursor-pointer group"
-                    style={{
-                      backgroundColor: 'var(--bg-card-subtle, #27272a)',
-                      borderColor: 'var(--border-color, #3f3f46)',
-                      color: 'var(--text-color, #f4f4f5)',
-                    }}
+                    className="flex w-full items-center justify-between rounded px-2.5 py-2 text-left transition-colors hover:bg-[#302e2c] cursor-pointer"
                   >
                     <div className="flex items-center gap-2.5">
-                      <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-cyan-500/20 text-cyan-400 group-hover:scale-105 transition-transform">
-                        <BookOpen className="h-4 w-4" />
-                      </div>
-                      <div>
-                        <div className="text-xs font-bold text-cyan-300">2. Chess Basics</div>
-                        <div className="text-[10px] text-zinc-400" style={{ color: 'var(--text-color-muted, #a1a1aa)' }}>
-                          Rules, piece movements & guide
-                        </div>
-                      </div>
+                      <BookOpen className="h-4 w-4 text-[#bababa]" />
+                      <span className="text-xs font-medium">Chess Basics</span>
                     </div>
-                    <ChevronRight className="h-4 w-4 text-cyan-400/70 group-hover:text-cyan-300 group-hover:translate-x-0.5 transition-all" />
-                  </button>
-
-                  {/* 3rd Button: Language Setting */}
-                  <button
-                    id="menu-btn-language-setting"
-                    type="button"
-                    onClick={() => {
-                      setMenuScreen('language');
-                    }}
-                    className="flex w-full items-center justify-between rounded-lg border px-3 py-2.5 text-left transition-all hover:opacity-95 cursor-pointer group"
-                    style={{
-                      backgroundColor: 'var(--bg-card-subtle, #27272a)',
-                      borderColor: 'var(--border-color, #3f3f46)',
-                      color: 'var(--text-color, #f4f4f5)',
-                    }}
-                  >
-                    <div className="flex items-center gap-2.5">
-                      <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-500/20 text-emerald-400 group-hover:scale-105 transition-transform">
-                        <Globe className="h-4 w-4" />
-                      </div>
-                      <div>
-                        <div className="text-xs font-bold text-emerald-300">3. Language Setting</div>
-                        <div className="text-[10px] text-zinc-400" style={{ color: 'var(--text-color-muted, #a1a1aa)' }}>
-                          {currentLanguageObj.nativeName} ({currentLanguageObj.name})
-                        </div>
-                      </div>
-                    </div>
-                    <ChevronRight className="h-4 w-4 text-emerald-400/70 group-hover:text-emerald-300 group-hover:translate-x-0.5 transition-all" />
-                  </button>
-
-                  {/* 4th Button: Board Setting */}
-                  <button
-                    id="menu-btn-board-setting"
-                    type="button"
-                    onClick={() => {
-                      setMenuScreen('board_root');
-                    }}
-                    className="flex w-full items-center justify-between rounded-lg border px-3 py-2.5 text-left transition-all hover:opacity-95 cursor-pointer group"
-                    style={{
-                      backgroundColor: 'var(--bg-card-subtle, #27272a)',
-                      borderColor: 'var(--border-color, #3f3f46)',
-                      color: 'var(--text-color, #f4f4f5)',
-                    }}
-                  >
-                    <div className="flex items-center gap-2.5">
-                      <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-amber-500/20 text-amber-400 group-hover:scale-105 transition-transform">
-                        <Sliders className="h-4 w-4" />
-                      </div>
-                      <div>
-                        <div className="text-xs font-bold text-amber-300">4. Board Setting</div>
-                        <div className="text-[10px] text-zinc-400" style={{ color: 'var(--text-color-muted, #a1a1aa)' }}>
-                          {currentBoardThemeObj.name} • {currentSoundSystemObj.name}
-                        </div>
-                      </div>
-                    </div>
-                    <ChevronRight className="h-4 w-4 text-amber-400/70 group-hover:text-amber-300 group-hover:translate-x-0.5 transition-all" />
+                    <ChevronRight className="h-4 w-4 opacity-60" />
                   </button>
                 </div>
               )}
 
-              {/* SCREEN 2: LANGUAGE SETTING (Drop-down list of languages with search) */}
+              {/* SCREEN 2: LANGUAGE SETTING */}
               {menuScreen === 'language' && (
                 <div className="flex flex-col h-full overflow-hidden">
-                  <div className="shrink-0 pb-2 border-b" style={{ borderColor: 'var(--border-color, #3f3f46)' }}>
+                  <div className="shrink-0 pb-2 border-b" style={{ borderColor: 'var(--border-color, #383530)' }}>
                     <div className="flex items-center justify-between mb-2">
                       <button
                         type="button"
                         onClick={() => setMenuScreen('main')}
-                        className="flex items-center gap-1.5 text-xs font-bold text-amber-400 hover:text-amber-300 transition-colors cursor-pointer py-0.5 px-1"
+                        className="flex items-center gap-1 text-xs font-medium text-[#3893e8] hover:underline cursor-pointer"
                       >
                         <ArrowLeft className="h-3.5 w-3.5" />
                         <span>Back</span>
                       </button>
-                      <span className="text-[11px] font-bold uppercase tracking-wider text-zinc-400" style={{ color: 'var(--text-color-muted, #a1a1aa)' }}>
-                        Language Setting ({languages.length})
+                      <span className="text-[11px] font-semibold uppercase tracking-wider" style={{ color: 'var(--text-color-muted, #a3a09a)' }}>
+                        Language ({languages.length})
                       </span>
                     </div>
 
                     <label className="relative block">
-                      <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-zinc-400" />
+                      <Search className="absolute left-2.5 top-2 h-3.5 w-3.5 opacity-60" />
                       <input
                         type="search"
                         value={languageSearch}
                         onChange={(event) => setLanguageSearch(event.target.value)}
                         placeholder="Search languages..."
                         aria-label="Search languages"
-                        className="w-full rounded-lg border py-1.5 pl-8 pr-2 text-xs outline-none focus:border-amber-500/70"
+                        className="w-full rounded border py-1.5 pl-8 pr-2 text-xs outline-none focus:border-[#3893e8]"
                         style={{
-                          backgroundColor: 'var(--bg-card-subtle, #101218)',
-                          borderColor: 'var(--border-color, #3f3f46)',
-                          color: 'var(--text-color, #f4f4f5)',
+                          backgroundColor: 'var(--bg-card-subtle, #1d1b18)',
+                          borderColor: 'var(--border-color, #383530)',
+                          color: 'var(--text-color, #eceae6)',
                         }}
                       />
                     </label>
                     {translationStatus && (
-                      <p role="status" aria-live="polite" className="mt-1.5 rounded-lg border border-amber-500/30 bg-amber-500/10 p-1.5 text-[10px] leading-relaxed text-amber-200">
+                      <p role="status" aria-live="polite" className="mt-1.5 rounded border border-[#383530] bg-[#1d1b18] p-1.5 text-[10px]">
                         {translationStatus}
                       </p>
                     )}
                   </div>
 
-                  <div
-                    className="overflow-y-auto overscroll-contain flex-1 pt-1.5 pr-0.5 space-y-0.5"
-                    style={{ maxHeight: '340px' }}
-                  >
+                  <div className="overflow-y-auto overscroll-contain flex-1 pt-1.5 pr-0.5 space-y-0.5" style={{ maxHeight: '320px' }}>
                     {filteredLanguages.map((option) => (
                       <button
                         key={option.code}
@@ -537,12 +547,11 @@ export const Navbar: React.FC<NavbarProps> = ({
                         }}
                         aria-current={language === option.code ? 'true' : undefined}
                         aria-pressed={language === option.code}
-                        className={`flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-left text-xs transition-colors cursor-pointer ${
+                        className={`flex w-full items-center justify-between rounded px-2.5 py-1.5 text-left text-xs transition-colors cursor-pointer ${
                           language === option.code
-                            ? 'bg-amber-500/20 text-amber-300 font-semibold'
-                            : 'hover:bg-black/10'
+                            ? 'bg-[#629924]/20 text-white font-semibold'
+                            : 'hover:bg-[#302e2c]'
                         }`}
-                        style={{ color: language === option.code ? undefined : 'var(--text-color, #f4f4f5)' }}
                       >
                         <span className="flex min-w-0 flex-col">
                           <span data-no-translate="true" className="truncate font-medium">{option.nativeName}</span>
@@ -550,118 +559,93 @@ export const Navbar: React.FC<NavbarProps> = ({
                             <span data-no-translate="true" className="truncate text-[10px] opacity-70">{option.name}</span>
                           )}
                         </span>
-                        {language === option.code && <Check className="h-4 w-4 text-amber-400 shrink-0" />}
+                        {language === option.code && <Check className="h-3.5 w-3.5 text-[#629924] shrink-0" />}
                       </button>
                     ))}
                     {filteredLanguages.length === 0 && (
-                      <p className="px-2 py-4 text-center text-xs text-zinc-500">No languages found</p>
+                      <p className="px-2 py-4 text-center text-xs opacity-60">No languages found</p>
                     )}
                   </div>
                 </div>
               )}
 
-              {/* SCREEN 3: BOARD SETTING ROOT (Contains Two Buttons: Board Setting & Sound Setting) */}
+              {/* SCREEN 3: BOARD SETTING ROOT */}
               {menuScreen === 'board_root' && (
-                <div className="flex flex-col gap-2">
-                  <div className="flex items-center justify-between border-b pb-1.5" style={{ borderColor: 'var(--border-color, #3f3f46)' }}>
+                <div className="flex flex-col gap-1.5">
+                  <div className="flex items-center justify-between border-b pb-1.5" style={{ borderColor: 'var(--border-color, #383530)' }}>
                     <button
                       type="button"
                       onClick={() => setMenuScreen('main')}
-                      className="flex items-center gap-1.5 text-xs font-bold text-amber-400 hover:text-amber-300 transition-colors cursor-pointer py-0.5 px-1"
+                      className="flex items-center gap-1 text-xs font-medium text-[#3893e8] hover:underline cursor-pointer"
                     >
                       <ArrowLeft className="h-3.5 w-3.5" />
                       <span>Back</span>
                     </button>
-                    <span className="text-[11px] font-bold uppercase tracking-wider text-zinc-400" style={{ color: 'var(--text-color-muted, #a1a1aa)' }}>
+                    <span className="text-[11px] font-semibold uppercase tracking-wider" style={{ color: 'var(--text-color-muted, #a3a09a)' }}>
                       Board & Sound
                     </span>
                   </div>
 
-                  <p className="text-[11px] px-1 text-zinc-400" style={{ color: 'var(--text-color-muted, #a1a1aa)' }}>
-                    Choose board appearance or customize piece sound effects:
-                  </p>
-
-                  {/* Button 1: Board Setting (Change board color/theme) */}
                   <button
                     id="menu-btn-sub-board-setting"
                     type="button"
                     onClick={() => setMenuScreen('board_theme')}
-                    className="flex w-full items-center justify-between rounded-lg border px-3 py-3 text-left transition-all hover:opacity-95 cursor-pointer group"
-                    style={{
-                      backgroundColor: 'var(--bg-card-subtle, #27272a)',
-                      borderColor: 'var(--border-color, #3f3f46)',
-                      color: 'var(--text-color, #f4f4f5)',
-                    }}
+                    className="flex w-full items-center justify-between rounded px-2.5 py-2.5 text-left transition-colors hover:bg-[#302e2c] cursor-pointer"
                   >
-                    <div className="flex items-center gap-3">
-                      <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-amber-500/20 text-amber-400 group-hover:scale-105 transition-transform">
-                        <Palette className="h-4 w-4" />
-                      </div>
+                    <div className="flex items-center gap-2.5">
+                      <Palette className="h-4 w-4 text-[#bababa]" />
                       <div>
-                        <div className="text-xs font-bold text-amber-300">Board Setting</div>
-                        <div className="text-[10px] text-zinc-400 flex items-center gap-1.5 mt-0.5" style={{ color: 'var(--text-color-muted, #a1a1aa)' }}>
-                          <span>Theme: {currentBoardThemeObj.name}</span>
-                          <span className="inline-flex rounded overflow-hidden border border-zinc-600">
+                        <div className="text-xs font-medium">Board Theme</div>
+                        <div className="text-[11px] flex items-center gap-1.5 mt-0.5" style={{ color: 'var(--text-color-muted, #a3a09a)' }}>
+                          <span>{currentBoardThemeObj.name}</span>
+                          <span className="inline-flex rounded-xs overflow-hidden border border-[#524e47]">
                             <span className={`w-2.5 h-2.5 ${currentBoardThemeObj.lightSquare}`} />
                             <span className={`w-2.5 h-2.5 ${currentBoardThemeObj.darkSquare}`} />
                           </span>
                         </div>
                       </div>
                     </div>
-                    <ChevronRight className="h-4 w-4 text-amber-400/70 group-hover:text-amber-300 group-hover:translate-x-0.5 transition-all" />
+                    <ChevronRight className="h-4 w-4 opacity-60" />
                   </button>
 
-                  {/* Button 2: Sound Setting (10 different sound systems) */}
                   <button
                     id="menu-btn-sub-sound-setting"
                     type="button"
                     onClick={() => setMenuScreen('sound_setting')}
-                    className="flex w-full items-center justify-between rounded-lg border px-3 py-3 text-left transition-all hover:opacity-95 cursor-pointer group"
-                    style={{
-                      backgroundColor: 'var(--bg-card-subtle, #27272a)',
-                      borderColor: 'var(--border-color, #3f3f46)',
-                      color: 'var(--text-color, #f4f4f5)',
-                    }}
+                    className="flex w-full items-center justify-between rounded px-2.5 py-2.5 text-left transition-colors hover:bg-[#302e2c] cursor-pointer"
                   >
-                    <div className="flex items-center gap-3">
-                      <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-cyan-500/20 text-cyan-400 group-hover:scale-105 transition-transform">
-                        <Volume2 className="h-4 w-4" />
-                      </div>
+                    <div className="flex items-center gap-2.5">
+                      <Volume2 className="h-4 w-4 text-[#bababa]" />
                       <div>
-                        <div className="text-xs font-bold text-cyan-300">Sound Setting</div>
-                        <div className="text-[10px] text-zinc-400 mt-0.5" style={{ color: 'var(--text-color-muted, #a1a1aa)' }}>
-                          {currentSoundSystemObj.name} • 10 Sound Systems
+                        <div className="text-xs font-medium">Sound Theme</div>
+                        <div className="text-[11px] mt-0.5" style={{ color: 'var(--text-color-muted, #a3a09a)' }}>
+                          {currentSoundSystemObj.name}
                         </div>
                       </div>
                     </div>
-                    <ChevronRight className="h-4 w-4 text-cyan-400/70 group-hover:text-cyan-300 group-hover:translate-x-0.5 transition-all" />
+                    <ChevronRight className="h-4 w-4 opacity-60" />
                   </button>
                 </div>
               )}
 
-              {/* SCREEN 4: BOARD THEME PICKER (Inside Board Setting -> Board Setting) */}
+              {/* SCREEN 4: BOARD THEME PICKER */}
               {menuScreen === 'board_theme' && (
                 <div className="flex flex-col h-full overflow-hidden">
-                  <div className="shrink-0 pb-2 border-b" style={{ borderColor: 'var(--border-color, #3f3f46)' }}>
-                    <div className="flex items-center justify-between">
-                      <button
-                        type="button"
-                        onClick={() => setMenuScreen('board_root')}
-                        className="flex items-center gap-1.5 text-xs font-bold text-amber-400 hover:text-amber-300 transition-colors cursor-pointer py-0.5 px-1"
-                      >
-                        <ArrowLeft className="h-3.5 w-3.5" />
-                        <span>Back</span>
-                      </button>
-                      <span className="text-[11px] font-bold uppercase tracking-wider text-zinc-400" style={{ color: 'var(--text-color-muted, #a1a1aa)' }}>
-                        Board Colours
-                      </span>
-                    </div>
+                  <div className="shrink-0 pb-2 border-b flex items-center justify-between" style={{ borderColor: 'var(--border-color, #383530)' }}>
+                    <button
+                      type="button"
+                      onClick={() => setMenuScreen('board_root')}
+                      className="flex items-center gap-1 text-xs font-medium text-[#3893e8] hover:underline cursor-pointer"
+                    >
+                      <ArrowLeft className="h-3.5 w-3.5" />
+                      <span>Back</span>
+                    </button>
+                    <span className="text-[11px] font-semibold uppercase tracking-wider" style={{ color: 'var(--text-color-muted, #a3a09a)' }}>
+                      Board Theme
+                    </span>
                   </div>
 
-                  <div
-                    className="overflow-y-auto overscroll-contain flex-1 pt-2 pr-0.5 space-y-1.5"
-                    style={{ maxHeight: '340px' }}
-                  >
+                  <div className="overflow-y-auto overscroll-contain flex-1 pt-1.5 pr-0.5 space-y-1" style={{ maxHeight: '320px' }}>
                     {Object.values(boardThemes).map((theme: BoardTheme) => {
                       const isSelected = boardTheme === theme.id;
                       return (
@@ -672,28 +656,20 @@ export const Navbar: React.FC<NavbarProps> = ({
                             onChangeBoardTheme(theme.id);
                             chessAudio.playMove();
                           }}
-                          className={`flex w-full items-center justify-between rounded-lg border px-3 py-2 text-left text-xs transition-all cursor-pointer ${
-                            isSelected
-                              ? 'border-amber-500/70 bg-amber-500/15 text-amber-200'
-                              : 'border-zinc-800/80 hover:bg-black/10'
+                          className={`flex w-full items-center justify-between rounded px-2.5 py-2 text-left text-xs transition-colors cursor-pointer ${
+                            isSelected ? 'bg-[#629924]/20 font-semibold' : 'hover:bg-[#302e2c]'
                           }`}
-                          style={{
-                            backgroundColor: isSelected ? undefined : 'var(--bg-card-subtle, #27272a)',
-                            borderColor: isSelected ? undefined : 'var(--border-color, #3f3f46)',
-                            color: isSelected ? undefined : 'var(--text-color, #f4f4f5)',
-                          }}
                         >
                           <div className="flex items-center gap-2.5">
-                            {/* Color Swatch Preview */}
-                            <div className="w-6 h-6 rounded border border-zinc-700 overflow-hidden flex flex-wrap shrink-0 shadow-xs">
+                            <div className="w-6 h-6 rounded-xs border border-[#524e47] overflow-hidden flex flex-wrap shrink-0">
                               <div className={`w-3 h-3 ${theme.lightSquare}`} />
                               <div className={`w-3 h-3 ${theme.darkSquare}`} />
                               <div className={`w-3 h-3 ${theme.darkSquare}`} />
                               <div className={`w-3 h-3 ${theme.lightSquare}`} />
                             </div>
-                            <span className="font-semibold text-xs">{theme.name}</span>
+                            <span>{theme.name}</span>
                           </div>
-                          {isSelected && <Check className="h-4 w-4 text-amber-400 shrink-0" />}
+                          {isSelected && <Check className="h-4 w-4 text-[#629924] shrink-0" />}
                         </button>
                       );
                     })}
@@ -701,120 +677,76 @@ export const Navbar: React.FC<NavbarProps> = ({
                 </div>
               )}
 
-              {/* SCREEN 5: 10 SOUND SYSTEMS (Inside Board Setting -> Sound Setting) */}
+              {/* SCREEN 5: SOUND SYSTEMS */}
               {menuScreen === 'sound_setting' && (
                 <div className="flex flex-col h-full overflow-hidden">
-                  <div className="shrink-0 pb-2 border-b" style={{ borderColor: 'var(--border-color, #3f3f46)' }}>
+                  <div className="shrink-0 pb-2 border-b" style={{ borderColor: 'var(--border-color, #383530)' }}>
                     <div className="flex items-center justify-between mb-1.5">
                       <button
                         type="button"
                         onClick={() => setMenuScreen('board_root')}
-                        className="flex items-center gap-1.5 text-xs font-bold text-amber-400 hover:text-amber-300 transition-colors cursor-pointer py-0.5 px-1"
+                        className="flex items-center gap-1 text-xs font-medium text-[#3893e8] hover:underline cursor-pointer"
                       >
                         <ArrowLeft className="h-3.5 w-3.5" />
                         <span>Back</span>
                       </button>
-                      <span className="text-[11px] font-bold uppercase tracking-wider text-zinc-400" style={{ color: 'var(--text-color-muted, #a1a1aa)' }}>
-                        Sound Setting (10 Types)
+                      <span className="text-[11px] font-semibold uppercase tracking-wider" style={{ color: 'var(--text-color-muted, #a3a09a)' }}>
+                        Sound Theme
                       </span>
                     </div>
 
-                    {/* Master sound toggle row */}
-                    <div className="flex items-center justify-between rounded-lg px-2.5 py-1.5 bg-black/20 border border-zinc-800">
-                      <div className="flex items-center gap-2 text-xs">
-                        {soundEnabled ? (
-                          <Volume2 className="h-4 w-4 text-amber-400" />
-                        ) : (
-                          <VolumeX className="h-4 w-4 text-zinc-500" />
-                        )}
-                        <span className="font-medium">Audio Output</span>
-                      </div>
+                    <div className="flex items-center justify-between rounded px-2 py-1.5 bg-[#1d1b18] border border-[#383530]">
+                      <span className="text-xs font-medium">Audio Output</span>
                       <button
                         type="button"
                         onClick={onToggleSound}
-                        className={`text-[11px] font-bold px-2 py-0.5 rounded transition-colors cursor-pointer ${
-                          soundEnabled
-                            ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40 hover:bg-amber-500/30'
-                            : 'bg-zinc-800 text-zinc-400 hover:text-zinc-200'
+                        className={`text-[11px] font-semibold px-2 py-0.5 rounded cursor-pointer ${
+                          soundEnabled ? 'bg-[#629924] text-white' : 'bg-[#302e2c] text-[#a3a09a]'
                         }`}
                       >
-                        {soundEnabled ? 'Enabled' : 'Muted'}
+                        {soundEnabled ? 'On' : 'Muted'}
                       </button>
                     </div>
                   </div>
 
-                  {/* Scrollable list of 10 sound systems */}
-                  <div
-                    className="overflow-y-auto overscroll-contain flex-1 pt-2 pr-0.5 space-y-2"
-                    style={{ maxHeight: '340px' }}
-                  >
-                    {SOUND_SYSTEMS.map((sys: SoundSystemDefinition, index: number) => {
+                  <div className="overflow-y-auto overscroll-contain flex-1 pt-1.5 pr-0.5 space-y-1.5" style={{ maxHeight: '320px' }}>
+                    {SOUND_SYSTEMS.map((sys: SoundSystemDefinition) => {
                       const isSelected = activeSoundSystemId === sys.id;
                       return (
                         <div
                           key={sys.id}
                           onClick={() => handleSelectSoundSystem(sys.id)}
-                          className={`rounded-lg border p-2.5 transition-all cursor-pointer ${
+                          className={`rounded border p-2 transition-colors cursor-pointer ${
                             isSelected
-                              ? 'border-amber-500/70 bg-amber-500/15 shadow-sm'
-                              : 'border-zinc-800 hover:border-zinc-700 hover:bg-black/10'
+                              ? 'border-[#629924] bg-[#629924]/15'
+                              : 'border-[#383530] hover:bg-[#302e2c]'
                           }`}
-                          style={{
-                            backgroundColor: isSelected ? undefined : 'var(--bg-card-subtle, #27272a)',
-                            borderColor: isSelected ? undefined : 'var(--border-color, #3f3f46)',
-                            color: 'var(--text-color, #f4f4f5)',
-                          }}
                         >
-                          <div className="flex items-center justify-between mb-1">
-                            <div className="flex items-center gap-2">
-                              <span className="text-[10px] font-bold px-1.5 py-0.2 rounded bg-zinc-800 text-amber-400 border border-zinc-700">
-                                {index + 1}
-                              </span>
-                              <span className="text-xs font-bold text-zinc-100">{sys.name}</span>
-                              <span className="text-[9px] px-1.5 py-0.2 rounded font-medium bg-zinc-800/80 text-zinc-400">
-                                {sys.category}
-                              </span>
-                            </div>
-                            {isSelected && (
-                              <span className="flex items-center gap-1 text-[10px] font-bold text-amber-400">
-                                <Check className="h-3.5 w-3.5" />
-                                <span>Active</span>
-                              </span>
-                            )}
+                          <div className="flex items-center justify-between mb-0.5">
+                            <span className="text-xs font-semibold">{sys.name}</span>
+                            {isSelected && <Check className="h-3.5 w-3.5 text-[#629924]" />}
                           </div>
-
-                          <p className="text-[10px] text-zinc-400 mb-2 leading-tight" style={{ color: 'var(--text-color-muted, #a1a1aa)' }}>
-                            {sys.description}
-                          </p>
-
-                          {/* Sound test buttons for piece movement and capturing */}
-                          <div className="flex items-center gap-1.5 pt-1 border-t border-zinc-800/60">
-                            <span className="text-[10px] font-semibold text-zinc-400 mr-1" style={{ color: 'var(--text-color-muted, #a1a1aa)' }}>
-                              Test Sound:
-                            </span>
+                          <p className="text-[10px] opacity-70 mb-1.5 leading-snug">{sys.description}</p>
+                          <div className="flex items-center gap-1.5">
                             <button
                               type="button"
-                              title="Play piece movement sound"
                               onClick={(e) => {
                                 e.stopPropagation();
                                 chessAudio.playMove(sys.id);
                               }}
-                              className="flex items-center gap-1 px-2 py-1 rounded bg-[#181a20] border border-zinc-700 hover:bg-[#20242e] text-[10px] font-medium text-zinc-200 transition-colors cursor-pointer"
+                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#1d1b18] border border-[#383530] hover:bg-[#302e2c] text-[10px] cursor-pointer"
                             >
-                              <Play className="h-2.5 w-2.5 text-amber-400 fill-amber-400" />
-                              <span>Move</span>
+                              <Play className="h-2.5 w-2.5" /> Move
                             </button>
                             <button
                               type="button"
-                              title="Play piece capturing sound"
                               onClick={(e) => {
                                 e.stopPropagation();
                                 chessAudio.playCapture(sys.id);
                               }}
-                              className="flex items-center gap-1 px-2 py-1 rounded bg-[#181a20] border border-zinc-700 hover:bg-[#20242e] text-[10px] font-medium text-zinc-200 transition-colors cursor-pointer"
+                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#1d1b18] border border-[#383530] hover:bg-[#302e2c] text-[10px] cursor-pointer"
                             >
-                              <Swords className="h-2.5 w-2.5 text-rose-400" />
-                              <span>Capture</span>
+                              <Swords className="h-2.5 w-2.5" /> Capture
                             </button>
                           </div>
                         </div>
@@ -826,7 +758,9 @@ export const Navbar: React.FC<NavbarProps> = ({
             </div>
           </details>
 
-          {/* Streak Counter Badge */}
+          <div className="h-5 w-px bg-[#383530] mx-1 hidden sm:block" />
+
+          {/* Streak Counter */}
           <button
             id="navbar-streak-counter"
             data-testid="streak-counter"
@@ -834,34 +768,77 @@ export const Navbar: React.FC<NavbarProps> = ({
             onClick={onOpenProfile}
             title={`${currentStreak} day streak`}
             aria-label={`Current streak: ${currentStreak} days`}
-            className="flex items-center gap-1.5 rounded-lg border border-amber-500/30 bg-[#181a20] px-2.5 py-1.5 text-xs font-bold text-amber-300 transition-colors hover:border-amber-400/70 hover:bg-[#20242e] cursor-pointer"
+            className="flex items-center gap-1 rounded px-2 py-1.5 text-xs font-semibold text-[#d5a84c] hover:bg-[#302e2c] transition-colors cursor-pointer"
           >
-            <Flame className="h-4 w-4 fill-amber-400 text-amber-400" />
+            <Flame className="h-3.5 w-3.5 fill-current" />
             <span id="streak-counter-value-nav" data-testid="streak-counter-value">{currentStreak}</span>
           </button>
 
-          {/* Player Profile Button */}
+          {/* Player Profile */}
           <button
             id="navbar-player-profile-btn"
             type="button"
             onClick={onOpenProfile}
             title="Open your player profile"
             aria-label={`Open profile for ${username || 'Chess Player'}`}
-            className="flex min-w-0 items-center gap-2 rounded-lg border border-amber-500/30 bg-[#181a20] p-1.5 text-left transition-colors hover:border-amber-400/70 hover:bg-[#20242e] cursor-pointer"
+            className="flex min-w-0 items-center gap-2 rounded px-2 py-1 text-left transition-colors hover:bg-[#302e2c] cursor-pointer"
           >
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-md border border-zinc-700 bg-zinc-800">
+            <span className="flex h-7 w-7 shrink-0 items-center justify-center overflow-hidden rounded bg-[#302e2c] border border-[#45413b]">
               {avatarDataUrl ? (
                 <img src={avatarDataUrl} alt="" className="h-full w-full object-cover" />
               ) : (
-                <UserRound className="h-5 w-5 text-amber-300" />
+                <UserRound className="h-4 w-4 text-[#bababa]" />
               )}
             </span>
-            <span className="max-w-28 truncate text-xs font-semibold text-zinc-100 sm:max-w-36">
-              {username || 'Set username'}
+            <span className="hidden sm:inline max-w-28 truncate text-xs font-medium text-[#eceae6]">
+              {username || 'Sign in'}
             </span>
           </button>
         </div>
       </div>
+
+      {/* Mobile Secondary Navigation Strip */}
+      <nav aria-label="Mobile navigation" className="flex md:hidden items-center justify-around border-t border-[#383530] bg-[#1d1b18] h-10 px-1">
+        <button
+          type="button"
+          onClick={() => onNavigateScreen?.('home')}
+          className={`flex-1 h-full text-xs font-medium border-b-2 ${activeScreen === 'home' ? 'text-white border-[#629924]' : 'text-[#a3a09a] border-transparent'}`}
+        >
+          Play
+        </button>
+        <button
+          type="button"
+          onClick={() => onNavigateScreen?.('openings')}
+          className={`flex-1 h-full text-xs font-medium border-b-2 ${activeScreen === 'openings' || activeScreen === 'variations' ? 'text-white border-[#629924]' : 'text-[#a3a09a] border-transparent'}`}
+        >
+          Openings
+        </button>
+        <button
+          type="button"
+          onClick={() => onNavigateScreen?.('study')}
+          className={`flex-1 h-full text-xs font-medium border-b-2 ${activeScreen === 'study' ? 'text-white border-[#629924]' : 'text-[#a3a09a] border-transparent'}`}
+        >
+          Analysis
+        </button>
+        {onOpenPractice && (
+          <button
+            type="button"
+            onClick={onOpenPractice}
+            className="flex-1 h-full text-xs font-medium text-[#a3a09a] border-b-2 border-transparent"
+          >
+            Practice
+          </button>
+        )}
+        {onOpenOnline && (
+          <button
+            type="button"
+            onClick={onOpenOnline}
+            className="flex-1 h-full text-xs font-medium text-[#a3a09a] border-b-2 border-transparent"
+          >
+            Online
+          </button>
+        )}
+      </nav>
     </header>
   );
 };

@@ -2,11 +2,9 @@
 @import "./lightTheme.generated.css";
 
 .app-shell {
-  background-color: #0b100e;
-  background-image:
-    radial-gradient(ellipse at 73% 10%, rgba(67, 99, 74, 0.28), transparent 40%),
-    radial-gradient(ellipse at 8% 82%, rgba(151, 103, 50, 0.12), transparent 30%),
-    linear-gradient(116deg, #0b100e 0%, #101a15 53%, #0b100e 100%);
+  background-color: #161512;
+  color: #eceae6;
+  font-family: 'Noto Sans', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
 }
 
 .onboarding-tour {
@@ -784,29 +782,26 @@
 }
 
 :root {
-  /* Dynamic Theme Variables (Default: Dark) */
-  --bg-color: #0b100e;
-  --bg-surface: #141916;
-  --bg-card: #181a24;
-  --bg-card-subtle: #111512;
-  --bg-hover: #1f2937;
-  --text-color: #f3f4f6;
+  /* Dynamic Theme Variables (Default: Lichess Dark Charcoal) */
+  --bg-color: #161512;
+  --bg-surface: #262421;
+  --bg-card: #262421;
+  --bg-card-subtle: #1d1b18;
+  --bg-hover: #302e2c;
+  --text-color: #eceae6;
   --text-color-strong: #ffffff;
-  --text-color-muted: #9ca3af;
-  --text-color-subtle: #6b7280;
-  --border-color: #374151;
-  --border-color-subtle: #27272a;
-  --clock-bg-inactive: rgba(0, 0, 0, 0.45);
-  --clock-text-inactive: #9ca3af;
-  --clock-border-inactive: #27272a;
+  --text-color-muted: #a3a09a;
+  --text-color-subtle: #78756f;
+  --border-color: #383530;
+  --border-color-subtle: #2e2b27;
+  --clock-bg-inactive: rgba(0, 0, 0, 0.4);
+  --clock-text-inactive: #a3a09a;
+  --clock-border-inactive: #383530;
 }
 
 [data-color-mode="light"].app-shell {
-  background-color: #edf1ec !important;
-  background-image:
-    radial-gradient(ellipse at 73% 10%, rgba(117, 153, 120, 0.2), transparent 40%),
-    radial-gradient(ellipse at 8% 82%, rgba(196, 157, 96, 0.12), transparent 30%),
-    linear-gradient(116deg, #f5f6f0 0%, #e9eee8 53%, #f5f6f0 100%);
+  background-color: #edebe9 !important;
+  background-image: none;
 }
 
 /*
@@ -818,34 +813,34 @@
   background-color: var(--lm-page) !important;
   color: var(--lm-text);
 
-  /* Dynamic Theme Variables (Bright Mode) */
-  --bg-color: #f1f5f9;
+  /* Dynamic Theme Variables (Bright Mode - Lichess Light) */
+  --bg-color: #edebe9;
   --bg-surface: #ffffff;
   --bg-card: #ffffff;
-  --bg-card-subtle: #f8fafc;
-  --bg-hover: #e2e8f0;
-  --text-color: #0f172a;
-  --text-color-strong: #020617;
-  --text-color-muted: #334155;
-  --text-color-subtle: #64748b;
-  --border-color: #cbd5e1;
-  --border-color-subtle: #e2e8f0;
-  --clock-bg-inactive: #f1f5f9;
-  --clock-text-inactive: #0f172a;
-  --clock-border-inactive: #94a3b8;
+  --bg-card-subtle: #f7f6f5;
+  --bg-hover: #eae7e4;
+  --text-color: #262421;
+  --text-color-strong: #161512;
+  --text-color-muted: #5c5955;
+  --text-color-subtle: #78756f;
+  --border-color: #d8d5d0;
+  --border-color-subtle: #e5e2dd;
+  --clock-bg-inactive: #f7f6f5;
+  --clock-text-inactive: #262421;
+  --clock-border-inactive: #c9c5be;
 
   /* Surfaces: well < card < raised < hover */
-  --lm-page: #f1f5f9;
-  --lm-well: #e9eef4;
+  --lm-page: #edebe9;
+  --lm-well: #f7f6f5;
   --lm-card: #ffffff;
-  --lm-raised: #f1f5f9;
-  --lm-hover: #e2e8f0;
-  --lm-hover-2: #cbd5e1;
+  --lm-raised: #f4f2ef;
+  --lm-hover: #eae7e4;
+  --lm-hover-2: #dedad4;
 
   /* Borders */
-  --lm-border: #d5dce6;
-  --lm-border-2: #cbd5e1;
-  --lm-border-3: #94a3b8;
+  --lm-border: #dad6d0;
+  --lm-border-2: #cbc6bf;
+  --lm-border-3: #a8a39b;
 
   /* Text (all >= 4.5:1 on card/well/raised) */
   --lm-text-strong: #0f172a;

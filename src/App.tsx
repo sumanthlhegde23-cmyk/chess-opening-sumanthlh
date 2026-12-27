@@ -82,7 +82,8 @@ export default function App() {
   const [isLanguageSetupComplete, setIsLanguageSetupComplete] = useState(() =>
     Boolean(localStorage.getItem('chess-openings-language-setup') || localStorage.getItem('chess-openings-language'))
   );
-  const [showOpeningCinematic, setShowOpeningCinematic] = useState(true);
+  const [showOpeningCinematic, setShowOpeningCinematic] = useState(false);
+  const [homeSideFilter, setHomeSideFilter] = useState<'all' | 'white' | 'black'>('all');
   const [onboardingMode, setOnboardingMode] = useState<'tour' | 'basics' | null>(null);
   const [selectedOpeningId, setSelectedOpeningId] = useState<string>('ruy-lopez');
   const [selectedVariationId, setSelectedVariationId] = useState<string>('ruy-lopez-berlin');
@@ -1091,9 +1092,13 @@ export default function App() {
   }
 
   return (
-    <div data-color-mode={colorMode} className="app-shell min-h-screen text-zinc-100 flex flex-col font-sans selection:bg-amber-500 selection:text-black">
+    <div data-color-mode={colorMode} className="app-shell min-h-screen text-[#eceae6] flex flex-col font-sans selection:bg-[#629924]/30 selection:text-white">
       {/* Top Navbar */}
       <Navbar
+        activeScreen={navigationScreen}
+        onNavigateScreen={navigateToScreen}
+        onOpenPractice={openPractice}
+        onOpenOnline={() => setIsOnlineChessGameOpen(true)}
         flipped={flipped}
         onToggleFlip={() => setFlipped((prev) => !prev)}
         colorMode={colorMode}
@@ -1147,54 +1152,197 @@ export default function App() {
         <div
           role="status"
           aria-live="polite"
-          className="pointer-events-none fixed right-4 top-16 z-[70] max-w-sm rounded-lg border border-amber-500/35 bg-[#111812]/95 p-3 text-sm text-amber-100 shadow-xl backdrop-blur"
+          className="pointer-events-none fixed right-4 top-16 z-[70] max-w-sm rounded border border-[#383530] bg-[#262421] p-3 text-xs text-[#eceae6] shadow-lg"
         >
           {translationStatus}
         </div>
       )}
 
       {/* Main Container */}
-      <main className="flex-1 max-w-7xl w-full mx-auto p-3 sm:p-5 flex flex-col gap-4">
+      <main className="flex-1 max-w-[1360px] w-full mx-auto px-3 sm:px-5 py-4 flex flex-col gap-4">
         {navigationScreen === 'home' && (
-          <>
-            <section id="home-opening-library" aria-label="Opening library" className="flex flex-col gap-4 rounded-2xl border border-zinc-800 bg-[radial-gradient(ellipse_at_center,_rgba(245,158,11,0.08),_transparent_72%)] px-5 py-5 text-center sm:flex-row sm:items-center sm:justify-between sm:px-7 sm:py-6 sm:text-left">
-              <div className="flex flex-col items-center gap-3 sm:flex-row sm:gap-4">
-                <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-amber-400/25 bg-amber-400/10 text-amber-300 shadow-lg shadow-amber-950/20">
-                  <BookOpen className="h-6 w-6" />
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+            {/* Left / Center Lobby Column */}
+            <div className="lg:col-span-8 space-y-5">
+              {/* Lichess-style Quick Launch Grid */}
+              <section id="home-opening-library" aria-label="Quick actions" className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <button
+                  id="home-see-all-openings-btn"
+                  type="button"
+                  onClick={() => navigateToScreen('openings')}
+                  className="group flex flex-col justify-between rounded border border-[#383530] bg-[#262421] p-5 text-left transition-colors hover:bg-[#302e2c] hover:border-[#629924] cursor-pointer min-h-[118px]"
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] font-semibold uppercase tracking-wider text-[#a3a09a]">Library</span>
+                    <BookOpen className="h-4 w-4 text-[#629924]" />
+                  </div>
+                  <div className="mt-3">
+                    <div className="text-lg font-semibold text-white group-hover:text-[#eceae6]">Opening Explorer</div>
+                    <div className="mt-0.5 text-xs text-[#a3a09a]">32 White & Black openings · 384 variations</div>
+                  </div>
+                </button>
+
+                <button
+                  type="button"
+                  id="home-practice-mode-btn"
+                  onClick={openPractice}
+                  className="group flex flex-col justify-between rounded border border-[#383530] bg-[#262421] p-5 text-left transition-colors hover:bg-[#302e2c] hover:border-[#3893e8] cursor-pointer min-h-[118px]"
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] font-semibold uppercase tracking-wider text-[#a3a09a]">Engine & Tactics</span>
+                    <Cpu className="h-4 w-4 text-[#3893e8]" />
+                  </div>
+                  <div className="mt-3">
+                    <div className="text-lg font-semibold text-white">Practice vs Stockfish</div>
+                    <div className="mt-0.5 text-xs text-[#a3a09a]">Levels 1–18, Solo Chess & opening puzzles</div>
+                  </div>
+                </button>
+
+                <button
+                  type="button"
+                  id="home-play-online-btn"
+                  onClick={() => setIsOnlineChessGameOpen(true)}
+                  className="group flex flex-col justify-between rounded border border-[#383530] bg-[#262421] p-5 text-left transition-colors hover:bg-[#302e2c] hover:border-[#629924] cursor-pointer min-h-[118px]"
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] font-semibold uppercase tracking-wider text-[#a3a09a]">Live Match</span>
+                    <Swords className="h-4 w-4 text-[#d5a84c]" />
+                  </div>
+                  <div className="mt-3">
+                    <div className="text-lg font-semibold text-white">Play Online</div>
+                    <div className="mt-0.5 text-xs text-[#a3a09a]">Peer-to-peer live games with clock & review</div>
+                  </div>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => navigateToScreen('study')}
+                  className="group flex flex-col justify-between rounded border border-[#383530] bg-[#262421] p-5 text-left transition-colors hover:bg-[#302e2c] hover:border-[#629924] cursor-pointer min-h-[118px]"
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] font-semibold uppercase tracking-wider text-[#a3a09a]">Resume Study</span>
+                    <ChevronRight className="h-4 w-4 text-[#a3a09a] group-hover:translate-x-0.5 transition-transform" />
+                  </div>
+                  <div className="mt-3">
+                    <div className="text-lg font-semibold text-white truncate">{currentOpening.name}</div>
+                    <div className="mt-0.5 text-xs text-[#a3a09a] truncate">{currentVariation.name} · {currentOpening.ecoCode}</div>
+                  </div>
+                </button>
+              </section>
+
+              {/* Quick-Access Openings Table (Lichess Lobby / Explorer style) */}
+              <section aria-label="Popular openings" className="rounded border border-[#383530] bg-[#262421] overflow-hidden">
+                <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 border-b border-[#383530] bg-[#1d1b18]">
+                  <div className="flex items-center gap-3">
+                    <h2 className="text-xs font-semibold uppercase tracking-wider text-[#eceae6]">Quick-Start Openings</h2>
+                    <div className="flex items-center rounded bg-[#262421] border border-[#383530] p-0.5 text-[11px]">
+                      {(['all', 'white', 'black'] as const).map((f) => (
+                        <button
+                          key={f}
+                          type="button"
+                          onClick={() => setHomeSideFilter(f)}
+                          className={`px-2 py-0.5 rounded-xs capitalize transition-colors cursor-pointer ${
+                            homeSideFilter === f ? 'bg-[#36332f] text-white font-semibold' : 'text-[#a3a09a] hover:text-white'
+                          }`}
+                        >
+                          {f}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => navigateToScreen('openings')}
+                    className="text-xs font-medium text-[#3893e8] hover:underline cursor-pointer"
+                  >
+                    All {openings.length} openings →
+                  </button>
                 </div>
+
+                <div className="divide-y divide-[#302e2c]">
+                  {openings
+                    .filter((o) => homeSideFilter === 'all' || o.side === homeSideFilter)
+                    .slice(0, 8)
+                    .map((opening) => {
+                      const locked = isOpeningLocked(opening.id, paidPlanTier, isOwner);
+                      return (
+                        <button
+                          key={opening.id}
+                          type="button"
+                          onClick={() => handleSelectOpening(opening.id)}
+                          className="w-full flex items-center justify-between gap-3 px-4 py-2.5 text-left hover:bg-[#302e2c] transition-colors cursor-pointer"
+                        >
+                          <div className="flex items-center gap-3 min-w-0">
+                            <span
+                              className={`w-2.5 h-2.5 rounded-full shrink-0 border ${
+                                opening.side === 'white'
+                                  ? 'bg-[#eceae6] border-[#bababa]'
+                                  : 'bg-[#1d1b18] border-[#78756f]'
+                              }`}
+                              title={opening.side === 'white' ? 'White opening' : 'Black defense'}
+                            />
+                            <span className="font-mono text-xs text-[#a3a09a] w-10 shrink-0">{opening.ecoCode}</span>
+                            <span className="text-sm font-medium text-[#eceae6] truncate">{opening.name}</span>
+                          </div>
+                          <div className="flex items-center gap-3 shrink-0 text-xs text-[#a3a09a]">
+                            <span className="hidden sm:inline">{opening.variations.length} lines</span>
+                            {locked && <Lock className="w-3.5 h-3.5 text-[#d5a84c]" />}
+                            <ChevronRight className="w-3.5 h-3.5 opacity-50" />
+                          </div>
+                        </button>
+                      );
+                    })}
+                </div>
+              </section>
+            </div>
+
+            {/* Right Sidebar: Featured Board & Player Summary */}
+            <aside className="lg:col-span-4 space-y-4">
+              <div className="rounded border border-[#383530] bg-[#262421] p-3 space-y-3">
+                <div className="flex items-center justify-between text-xs">
+                  <span className="font-semibold text-[#eceae6] truncate">{currentOpening.name}</span>
+                  <span className="font-mono text-[#a3a09a]">{currentOpening.ecoCode}</span>
+                </div>
+                <div
+                  onClick={() => navigateToScreen('study')}
+                  className="cursor-pointer"
+                  title="Click to open full Analysis Board"
+                >
+                  <Chessboard
+                    fen={currentFen}
+                    flipped={flipped}
+                    theme={boardTheme}
+                    lastMove={lastMoveHighlight}
+                    interactive={false}
+                  />
+                </div>
+                <button
+                  type="button"
+                  onClick={() => navigateToScreen('study')}
+                  className="w-full py-2 rounded bg-[#629924] hover:bg-[#74b22c] text-white text-xs font-semibold transition-colors cursor-pointer"
+                >
+                  Open Analysis Board
+                </button>
+              </div>
+
+              <div className="rounded border border-[#383530] bg-[#262421] p-3.5 flex items-center justify-between text-xs">
                 <div>
-                  <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-amber-400">Build your repertoire</p>
-                  <h1 className="mt-1 text-xl font-black text-white sm:text-2xl">Explore Chess Openings</h1>
-                  <p className="mt-1 max-w-md text-xs leading-relaxed text-zinc-400">Browse the complete library, choose an opening, and study its variations move by move.</p>
+                  <div className="text-[#a3a09a]">Completed Lines</div>
+                  <div className="text-base font-semibold text-white mt-0.5">{completedVariationIds.length}</div>
+                </div>
+                <div className="h-8 w-px bg-[#383530]" />
+                <div>
+                  <div className="text-[#a3a09a]">Daily Streak</div>
+                  <div className="text-base font-semibold text-[#d5a84c] mt-0.5">{userProfile.currentStreak}d</div>
+                </div>
+                <div className="h-8 w-px bg-[#383530]" />
+                <div>
+                  <div className="text-[#a3a09a]">Points</div>
+                  <div className="text-base font-semibold text-white mt-0.5">{userProfile.totalPoints}</div>
                 </div>
               </div>
-              <button id="home-see-all-openings-btn" type="button" onClick={() => navigateToScreen('openings')} className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl border border-amber-300/40 bg-gradient-to-r from-amber-400 to-yellow-500 px-5 py-3 text-sm font-extrabold text-zinc-950 shadow-lg shadow-amber-950/25 transition hover:-translate-y-0.5 hover:from-amber-300 hover:to-yellow-400">
-                <BookOpen className="h-4 w-4" /> See All Openings <ChevronRight className="h-4 w-4" />
-              </button>
-            </section>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <button
-                type="button"
-                id="home-practice-mode-btn"
-                onClick={openPractice}
-                className="group flex w-full items-center justify-center gap-3 rounded-2xl border border-sky-300/35 bg-gradient-to-r from-sky-600 via-blue-600 to-indigo-600 px-5 py-4 text-base font-extrabold text-white shadow-lg shadow-blue-950/30 transition hover:-translate-y-0.5 hover:border-sky-200/60 hover:from-sky-500 hover:via-blue-500 hover:to-indigo-500 sm:py-5 sm:text-lg cursor-pointer"
-              >
-                <Cpu className="h-5 w-5 transition-transform group-hover:scale-110" />
-                Practice Mode
-                <ChevronRight className="h-5 w-5 opacity-80 transition-transform group-hover:translate-x-1" />
-              </button>
-              <button
-                type="button"
-                id="home-play-online-btn"
-                onClick={() => setIsOnlineChessGameOpen(true)}
-                className="group flex w-full items-center justify-center gap-3 rounded-2xl border border-emerald-300/35 bg-gradient-to-r from-emerald-600 via-teal-600 to-cyan-600 px-5 py-4 text-base font-extrabold text-white shadow-lg shadow-emerald-950/30 transition hover:-translate-y-0.5 hover:border-emerald-200/60 hover:from-emerald-500 hover:via-teal-500 hover:to-cyan-500 sm:py-5 sm:text-lg cursor-pointer"
-              >
-                <Swords className="h-5 w-5 transition-transform group-hover:scale-110" />
-                Play Online (Peer-to-Peer)
-                <ChevronRight className="h-5 w-5 opacity-80 transition-transform group-hover:translate-x-1" />
-              </button>
-            </div>
-          </>
+            </aside>
+          </div>
         )}
 
         {navigationScreen === 'openings' && (
@@ -1224,30 +1372,98 @@ export default function App() {
         )}
 
         {navigationScreen === 'study' && (
-          <div className="space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-zinc-800 bg-[#15171e] p-3">
-              <div className="min-w-0">
-                <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-amber-400">{currentOpening.name} · {currentOpening.ecoCode}</p>
-                <h1 className="truncate text-lg font-bold text-white">{currentVariation.name}</h1>
+          <div className="space-y-3">
+            {/* Slim Lichess-style Study Breadcrumb & Quick Switcher Bar */}
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded border border-[#383530] bg-[#262421] px-3 py-2">
+              <div className="flex flex-wrap items-center gap-2 min-w-0">
+                <button
+                  type="button"
+                  onClick={() => navigateToScreen('variations')}
+                  className="inline-flex items-center gap-1 rounded px-2 py-1 text-xs font-medium text-[#bababa] hover:text-white hover:bg-[#302e2c] transition-colors cursor-pointer"
+                >
+                  <ArrowLeft className="h-3.5 w-3.5" />
+                  <span>Variations</span>
+                </button>
+                <span className="text-[#524e47]">/</span>
+                <select
+                  aria-label="Switch opening"
+                  value={currentOpening.id}
+                  onChange={(e) => {
+                    const nextOpening = getOpeningById(e.target.value);
+                    if (nextOpening) {
+                      setSelectedOpeningId(nextOpening.id);
+                      if (nextOpening.variations[0]) {
+                        setSelectedVariationId(nextOpening.variations[0].id);
+                      }
+                      setCurrentMoveIndex(-1);
+                      setIsPlaying(false);
+                      setActiveRefutation(null);
+                      setUserDeviation(null);
+                      setViewMode('repertoire');
+                      setFlipped(nextOpening.side === 'black');
+                    }
+                  }}
+                  className="rounded bg-[#1d1b18] border border-[#383530] px-2 py-1 text-xs font-medium text-[#eceae6] outline-none focus:border-[#629924] max-w-[190px]"
+                >
+                  {openings.map((op) => (
+                    <option key={op.id} value={op.id}>
+                      {op.ecoCode} · {op.name}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  aria-label="Switch variation"
+                  value={currentVariation.id}
+                  onChange={(e) => {
+                    const idx = currentOpening.variations.findIndex((v) => v.id === e.target.value);
+                    const targetVar = currentOpening.variations[idx];
+                    if (targetVar) {
+                      const locked =
+                        isVariationLocked(idx, paidPlanTier, isOwner, currentOpening.id) &&
+                        !userProfile.unlockedVariationIds.includes(targetVar.id);
+                      if (locked) {
+                        handleLockedVariationClick(targetVar, idx);
+                      } else {
+                        handleOpenVariation(targetVar.id);
+                      }
+                    }
+                  }}
+                  className="rounded bg-[#1d1b18] border border-[#383530] px-2 py-1 text-xs font-medium text-[#eceae6] outline-none focus:border-[#629924] max-w-[230px]"
+                >
+                  {currentOpening.variations.map((v, idx) => {
+                    const locked =
+                      isVariationLocked(idx, paidPlanTier, isOwner, currentOpening.id) &&
+                      !userProfile.unlockedVariationIds.includes(v.id);
+                    return (
+                      <option key={v.id} value={v.id}>
+                        {locked ? '🔒 ' : ''}{v.name}
+                      </option>
+                    );
+                  })}
+                </select>
               </div>
-              <div className="flex flex-wrap gap-2">
-                <button type="button" onClick={() => navigateToScreen('variations')} className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-700 px-3 py-2 text-xs font-bold text-zinc-200 transition hover:border-amber-500/50 hover:text-amber-200"><ArrowLeft className="h-3.5 w-3.5" /> Variations</button>
-                <button type="button" onClick={() => navigateToScreen('openings')} className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-700 px-3 py-2 text-xs font-bold text-zinc-200 transition hover:border-amber-500/50 hover:text-amber-200"><BookOpen className="h-3.5 w-3.5" /> All Openings</button>
-                <button type="button" onClick={() => navigateToScreen('home')} className="rounded-lg border border-zinc-700 px-3 py-2 text-xs font-bold text-zinc-200 transition hover:border-amber-500/50 hover:text-amber-200">Main</button>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => navigateToScreen('openings')}
+                  className="rounded px-2.5 py-1 text-xs font-medium text-[#bababa] hover:text-white hover:bg-[#302e2c] transition-colors cursor-pointer"
+                >
+                  All Openings
+                </button>
               </div>
             </div>
             {isCurrentOpeningLocked && userProfile.unlockedVariationIds.includes(currentVariation.id) && (
-              <div className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-3 text-sm text-amber-100">
+              <div className="rounded border border-[#5c4b27] bg-[#262421] px-3 py-2 text-xs text-[#d5a84c]">
                 Individual variation unlocked with points. The complete opening and its other variations remain locked.
               </div>
             )}
             {!canStudyCurrentVariation && (
-              <div className="flex flex-col gap-3 rounded-xl border border-amber-500/35 bg-gradient-to-r from-[#241e17] via-[#1a1c24] to-[#151720] p-4 sm:flex-row sm:items-center sm:justify-between">
-                <p className="text-sm text-amber-100"><Lock className="mr-2 inline h-4 w-4" />This variation is locked. Unlock only this line with points, or access it with your subscription.</p>
+              <div className="flex flex-col gap-3 rounded border border-[#5c4b27] bg-[#262421] p-4 sm:flex-row sm:items-center sm:justify-between">
+                <p className="text-sm text-[#eceae6]"><Lock className="mr-2 inline h-4 w-4 text-[#d5a84c]" />This variation is locked. Unlock only this line with points, or access it with your subscription.</p>
                 <button type="button" onClick={() => {
                   if (userProfile.totalPoints >= (currentVariation.pointUnlockCost || 100)) setIsVariationUnlocksOpen(true);
                   else handleLockedVariationClick(currentVariation, currentVariationIndex);
-                }} className="shrink-0 rounded-lg bg-amber-400 px-4 py-2.5 text-xs font-extrabold text-zinc-950 transition hover:bg-amber-300">
+                }} className="shrink-0 rounded bg-[#629924] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[#74b22c] cursor-pointer">
                   {userProfile.totalPoints >= (currentVariation.pointUnlockCost || 100) ? `Unlock with ${currentVariation.pointUnlockCost || 100} points` : 'View unlock options'}
                 </button>
               </div>
@@ -1283,15 +1499,12 @@ export default function App() {
 
         {/* Central Workspace: Interactive Board & Move Explanations Panel */}
         {!canStudyCurrentVariation ? (
-          <section aria-label="Locked variation" className="flex min-h-[320px] items-center justify-center rounded-xl border border-amber-500/30 bg-gradient-to-br from-[#1b1c19] via-[#141820] to-[#111713] p-6 text-center shadow-lg">
-            <div className="max-w-lg space-y-4">
-              <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full border border-amber-500/35 bg-amber-500/10 text-amber-300">
-                <Lock className="h-7 w-7" />
-              </div>
-              <div className="space-y-1.5">
-                <p className="text-[10px] font-bold uppercase text-amber-300">{currentOpening.accessType === 'PREMIUM' ? 'Premium variation' : 'Variation access'}</p>
-                <h3 className="text-xl font-bold text-zinc-100">{currentVariation.name}</h3>
-                <p className="text-sm leading-relaxed text-zinc-400">
+          <section aria-label="Locked variation" className="flex min-h-[300px] items-center justify-center rounded border border-[#383530] bg-[#262421] p-6 text-center">
+            <div className="max-w-md space-y-3">
+              <Lock className="mx-auto h-8 w-8 text-[#d5a84c]" />
+              <div className="space-y-1">
+                <h3 className="text-lg font-semibold text-white">{currentVariation.name}</h3>
+                <p className="text-sm leading-relaxed text-[#a3a09a]">
                   {isCurrentOpeningLocked
                     ? 'This opening remains reserved. You can unlock only this variation with points; other variations stay locked.'
                     : 'This variation is reserved on your current plan. Unlock this variation with points or choose a plan with access.'}
@@ -1301,98 +1514,67 @@ export default function App() {
                 if (userProfile.totalPoints >= (currentVariation.pointUnlockCost || 100)) setIsVariationUnlocksOpen(true);
                 else if (currentOpening.accessType === 'PREMIUM') handleOpenPremiumModal('999');
                 else handleLockedVariationClick(currentVariation, currentVariationIndex);
-              }} className="inline-flex items-center gap-2 rounded-md bg-amber-500 px-4 py-2.5 text-sm font-bold text-zinc-950 transition-colors hover:bg-amber-400">
+              }} className="inline-flex items-center gap-2 rounded bg-[#629924] px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#74b22c] cursor-pointer">
                 {userProfile.totalPoints >= (currentVariation.pointUnlockCost || 100)
                   ? `Unlock this variation · ${currentVariation.pointUnlockCost || 100} points`
-                  : currentOpening.accessType === 'PREMIUM' ? 'Explore Premium Access' : 'View unlock options'}
+                  : currentOpening.accessType === 'PREMIUM' ? 'Explore Pro Plans' : 'View unlock options'}
               </button>
             </div>
           </section>
         ) : (
-        <section aria-label="Interactive Board & Analysis" className="grid grid-cols-1 lg:grid-cols-12 gap-4 flex-1">
+        <section aria-label="Interactive Board & Analysis" className="grid grid-cols-1 lg:grid-cols-12 gap-5 flex-1 items-start">
           {/* Left / Center Column: Interactive Chessboard */}
-          <div className="lg:col-span-6 xl:col-span-6 flex flex-col items-center justify-start space-y-3">
-            <div className="w-full max-w-[540px] flex items-center justify-between px-1">
-              <div className="flex items-center gap-2">
-                <span className="w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse inline-block" />
-                <span className="text-xs font-semibold text-zinc-300">
-                  {flipped ? 'Black Perspective' : 'White Perspective'}
-                </span>
-              </div>
-
-              <div className="flex items-center gap-2 text-xs text-zinc-400">
-                <span>{trainingMode ? 'Training Mode' : 'Learn Mode'}</span>
-                {trainingMode && expectedNextMove && (
-                  <span className="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 font-mono font-bold">
-                    Play move for {currentMoveIndex % 2 === 0 ? 'Black' : 'White'}
-                  </span>
-                )}
-              </div>
-            </div>
-
+          <div className="lg:col-span-6 xl:col-span-6 flex flex-col items-center justify-start space-y-2.5">
             {/* Active Engine Refutation Interactive Demo Banner */}
             {activeRefutation && (
-              <div className="w-full max-w-[540px] p-3 rounded-xl bg-gradient-to-r from-[#2c1317] via-[#211116] to-[#1a1114] border border-rose-500/50 shadow-xl space-y-2 animate-fadeIn">
+              <div className="w-full max-w-[560px] p-3 rounded bg-[#262421] border border-[#c33] space-y-2">
                 <div className="flex items-center justify-between gap-2 flex-wrap text-xs">
                   <div className="flex items-center gap-2">
-                    <span className="px-2 py-0.5 rounded-full font-bold uppercase text-[10px] bg-rose-500/30 text-rose-300 border border-rose-500/40 flex items-center gap-1">
-                      <Cpu className="w-3 h-3 text-rose-400" />
-                      <span>Engine Refutation Demo</span>
+                    <span className="px-1.5 py-0.5 rounded-xs font-semibold uppercase text-[10px] bg-[#c33]/20 text-[#f87171]">
+                      Refutation
                     </span>
-                    <span className="font-mono font-bold text-rose-200">
+                    <span className="font-mono font-bold text-white">
                       {activeRefutation.refutation.badMove}
                     </span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <span className="px-2 py-0.5 rounded font-mono text-[11px] font-bold bg-zinc-900 text-amber-400 border border-zinc-700">
-                      Eval: {activeRefutation.refutation.evalScore}
+                    <span className="font-mono text-[11px] text-[#a3a09a]">
+                      ({activeRefutation.refutation.evalScore})
                     </span>
-                    <button
-                      onClick={handleStopRefutation}
-                      className="flex items-center gap-1 text-[11px] text-zinc-400 hover:text-white px-2 py-0.5 rounded bg-zinc-800/90 hover:bg-zinc-700 transition-colors"
-                    >
-                      <X className="w-3.5 h-3.5" />
-                      <span>Exit Demo</span>
-                    </button>
                   </div>
+                  <button
+                    onClick={handleStopRefutation}
+                    className="flex items-center gap-1 text-[11px] text-[#bababa] hover:text-white px-2 py-0.5 rounded bg-[#302e2c] cursor-pointer"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                    <span>Exit</span>
+                  </button>
                 </div>
 
-                <div className="flex items-center justify-between gap-2 pt-1 border-t border-rose-500/20 text-xs">
-                  <div className="flex items-center gap-2">
-                    <span className="text-zinc-300 font-mono text-[11px]">
-                      Step {activeRefutation.stepIndex} of {activeRefutation.movesPlayed.length}
-                    </span>
-                    <span className="text-zinc-400 font-mono text-[11px]">
-                      {activeRefutation.stepIndex === 0
-                        ? '(Before bad move)'
-                        : activeRefutation.stepIndex === 1
-                        ? `(Bad move: ${activeRefutation.movesPlayed[0].san})`
-                        : `(Refutation: ${activeRefutation.movesPlayed[activeRefutation.stepIndex - 1].san})`}
-                    </span>
-                  </div>
+                <div className="flex items-center justify-between gap-2 pt-1 border-t border-[#383530] text-xs">
+                  <span className="text-[#a3a09a] font-mono text-[11px]">
+                    Step {activeRefutation.stepIndex}/{activeRefutation.movesPlayed.length}
+                  </span>
                   <div className="flex items-center gap-1">
                     <button
                       onClick={() => handleStepRefutation(-1)}
                       disabled={activeRefutation.stepIndex === 0}
-                      className="p-1 rounded bg-zinc-800 hover:bg-zinc-700 disabled:opacity-40 disabled:cursor-not-allowed text-zinc-200"
-                      title="Previous move in refutation"
+                      className="p-1 rounded bg-[#302e2c] hover:bg-[#3c3934] disabled:opacity-40 text-[#eceae6] cursor-pointer"
+                      title="Previous move"
                     >
                       <ChevronLeft className="w-4 h-4" />
                     </button>
                     <button
                       onClick={() => handleStepRefutation(1)}
                       disabled={activeRefutation.stepIndex >= activeRefutation.movesPlayed.length}
-                      className="px-2.5 py-1 rounded bg-rose-600 hover:bg-rose-500 disabled:opacity-40 disabled:cursor-not-allowed text-white font-medium flex items-center gap-1 text-xs"
-                      title="Next move in refutation"
+                      className="px-2.5 py-1 rounded bg-[#c33] hover:bg-[#d44] disabled:opacity-40 text-white font-medium flex items-center gap-1 text-xs cursor-pointer"
+                      title="Next move"
                     >
-                      <span>Next Move</span>
+                      <span>Next</span>
                       <ChevronRight className="w-3.5 h-3.5" />
                     </button>
                   </div>
                 </div>
 
-                <div className="text-[11px] text-rose-200/90 leading-relaxed font-sans bg-zinc-950/60 p-2 rounded border border-rose-500/20">
-                  <strong className="text-rose-400">Why punished: </strong>
+                <div className="text-xs text-[#eceae6] leading-relaxed bg-[#1d1b18] p-2 rounded border-l-2 border-[#c33]">
                   {activeRefutation.refutation.whyPunished}
                 </div>
               </div>
@@ -1410,7 +1592,19 @@ export default function App() {
               onMoveAttempt={handleMoveAttempt}
             />
 
-            {/* Interactive Deviation Analysis & Refutation Card (when user plays an off-book or bad move) */}
+            {/* Minimal Status Strip Under Board */}
+            <div className="w-full max-w-[560px] flex items-center justify-between text-xs text-[#a3a09a] px-0.5">
+              <span>{flipped ? 'Black perspective' : 'White perspective'} · ← → keys to step</span>
+              {trainingMode && expectedNextMove ? (
+                <span className="font-mono font-semibold text-[#629924]">
+                  Your turn ({currentMoveIndex % 2 === 0 ? 'Black' : 'White'})
+                </span>
+              ) : (
+                <span>{trainingMode ? 'Practice mode' : 'Study mode'}</span>
+              )}
+            </div>
+
+            {/* Interactive Deviation Analysis & Refutation Card */}
             {userDeviation && (
               <DeviationRefutationCard
                 analysis={userDeviation.analysis}
@@ -1425,16 +1619,10 @@ export default function App() {
                 variationName={currentVariation.name}
               />
             )}
-
-            {/* Quick tips under board */}
-            <div className="w-full max-w-[540px] flex items-center justify-between text-[11px] text-zinc-500 px-1 pt-1">
-              <span>Click or drag pieces on the board</span>
-              <span>Use ← → arrow keys to step moves</span>
-            </div>
           </div>
 
           {/* Right Column: Move-by-Move Master Explanation & Navigation Panel */}
-          <div className="lg:col-span-6 xl:col-span-6 flex flex-col min-h-[500px]">
+          <div className="lg:col-span-6 xl:col-span-6 flex flex-col min-h-[540px]">
             <MoveExplanationPanel
               variation={currentVariation}
               currentMoveIndex={viewMode === 'grandmaster' ? gmMoveIndex : currentMoveIndex}
@@ -1588,22 +1776,6 @@ export default function App() {
           onClosePractice={closePractice}
           onNavigateToScreen={setNavigationScreen}
         />
-      )}
-
-      {/* Floating Trigger Button for "chat with ai" when window is closed */}
-      {!isChatAiOpen && (
-        <button
-          id="floating-chat-with-ai-btn"
-          onClick={() => setIsChatAiOpen(true)}
-          className="fixed bottom-5 right-5 z-40 flex items-center gap-2 px-3.5 py-2.5 bg-gradient-to-r from-amber-500 via-yellow-500 to-amber-600 hover:from-amber-400 hover:to-yellow-400 text-zinc-950 font-bold text-xs rounded-full shadow-xl shadow-black/60 border border-amber-300/40 hover:scale-105 active:scale-95 transition-all cursor-pointer group"
-          title="Chat with AI - Grandmaster Chess Assistant"
-        >
-          <div className="relative">
-            <Sparkles className="w-4 h-4 text-zinc-950 group-hover:rotate-12 transition-transform" />
-            <span className="absolute -top-1 -right-1 w-2 h-2 rounded-full bg-emerald-500 border border-zinc-950 animate-pulse" />
-          </div>
-          <span className="tracking-wide">chat with ai</span>
-        </button>
       )}
     </div>
   );
