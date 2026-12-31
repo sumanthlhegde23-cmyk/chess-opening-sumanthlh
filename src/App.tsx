@@ -84,7 +84,7 @@ export default function App() {
   const [isLanguageSetupComplete, setIsLanguageSetupComplete] = useState(() =>
     Boolean(localStorage.getItem('chess-openings-language-setup') || localStorage.getItem('chess-openings-language'))
   );
-  const [showOpeningCinematic, setShowOpeningCinematic] = useState(false);
+  const [showOpeningCinematic, setShowOpeningCinematic] = useState(true);
   const [homeSideFilter, setHomeSideFilter] = useState<'all' | 'white' | 'black'>('all');
   const [onboardingMode, setOnboardingMode] = useState<'tour' | 'basics' | null>(null);
   const [selectedOpeningId, setSelectedOpeningId] = useState<string>('ruy-lopez');
@@ -1315,16 +1315,16 @@ export default function App() {
               </section>
             </div>
 
-            {/* Right Sidebar: Analysis Board Launcher & Player Summary */}
+            {/* Right Sidebar: Analysis Board Launcher (Desktop) & Player Summary */}
             <aside className="lg:col-span-4 space-y-4">
-              <div className="klassy-card rounded-lg border border-[#272e39] bg-[#191d24] p-3.5 space-y-3">
+              <div className="hidden lg:block klassy-card rounded-lg border border-[#272e39] bg-[#191d24] p-3.5 space-y-3">
                 <div className="flex items-center justify-between text-xs">
                   <span className="font-semibold tracking-[-0.01em] text-slate-100">Stockfish Analysis Board</span>
                   <span className="font-mono text-[11px] text-amber-300">MultiPV 3</span>
                 </div>
                 <div
                   onClick={() => navigateToScreen('analysis')}
-                  className="cursor-pointer max-w-[340px] lg:max-w-none mx-auto"
+                  className="cursor-pointer"
                   title="Open Stockfish Analysis Board"
                 >
                   <Chessboard
