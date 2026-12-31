@@ -6,6 +6,32 @@
   color: #e6ecf2;
   font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  -webkit-tap-highlight-color: transparent;
+  overflow-x: clip;
+}
+
+/* Hide scrollbars cleanly for horizontal touch ribbons */
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* Safe-area bottom padding helper for iOS/Android gesture bars */
+.pb-safe {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+/* Tactile press feedback on mobile without sticky hover states */
+@media (hover: none) {
+  .klassy-tile:hover {
+    transform: none;
+  }
+  .klassy-tile:active {
+    transform: scale(0.985);
+  }
 }
 
 /* Refined, unobtrusive scrollbars across move tables, panels, and modals */

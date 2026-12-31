@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { ArrowLeft, ChevronRight, Lock, Search } from 'lucide-react';
+import { ArrowLeft, ChevronRight, Lock, Search, X } from 'lucide-react';
 import { Opening, Variation } from '../types/chess';
 import { PaidPlanTier, getOpeningClassification, isOpeningLocked, isVariationLocked } from '../utils/pricingLocks';
 import { VariationSelector } from './VariationSelector';
@@ -42,16 +42,16 @@ export const AllOpeningsScreen: React.FC<AllOpeningsScreenProps> = ({
           <button
             type="button"
             onClick={onBack}
-            className="rounded border border-[#272e39] bg-[#191d24] p-2 text-slate-400 transition-colors hover:bg-[#212731] hover:text-slate-100 cursor-pointer"
+            className="rounded-md border border-[#272e39] bg-[#191d24] p-2 text-slate-400 transition-colors hover:bg-[#212731] hover:text-slate-100 cursor-pointer"
             aria-label="Back to main screen"
           >
             <ArrowLeft className="h-4 w-4" />
           </button>
           <div>
-            <h1 id="all-openings-title" className="text-xl font-semibold text-white">
+            <h1 id="all-openings-title" className="text-lg sm:text-xl font-semibold text-slate-100">
               Opening Library
             </h1>
-            <p className="text-xs text-[#a3a09a]">
+            <p className="text-xs text-slate-400">
               {filteredOpenings.length} of {openings.length} openings
             </p>
           </div>
@@ -59,7 +59,7 @@ export const AllOpeningsScreen: React.FC<AllOpeningsScreenProps> = ({
       </div>
 
       {/* Search & Side Filter Bar */}
-      <div className="flex flex-col gap-2.5 rounded border border-[#272e39] bg-[#191d24] p-2.5 sm:flex-row sm:items-center">
+      <div className="klassy-card flex flex-col gap-2.5 rounded-lg border border-[#272e39] bg-[#191d24] p-2.5 sm:flex-row sm:items-center">
         <label className="relative min-w-0 flex-1">
           <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
           <input
@@ -67,10 +67,20 @@ export const AllOpeningsScreen: React.FC<AllOpeningsScreenProps> = ({
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             placeholder="Filter by opening name, ECO code, or category..."
-            className="w-full rounded border border-[#272e39] bg-[#101318] py-2 pl-9 pr-3 text-sm text-slate-200 outline-none placeholder:text-slate-500 focus:border-[#2a9d8f]"
+            className="w-full rounded-md border border-[#272e39] bg-[#101318] py-2 pl-9 pr-8 text-sm text-slate-200 outline-none placeholder:text-slate-500 focus:border-[#2a9d8f]"
           />
+          {query && (
+            <button
+              type="button"
+              onClick={() => setQuery('')}
+              aria-label="Clear search"
+              className="absolute right-2 top-1/2 -translate-y-1/2 p-1 rounded text-slate-400 hover:text-slate-100 cursor-pointer"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          )}
         </label>
-        <div className="flex rounded border border-[#272e39] bg-[#101318] p-0.5">
+        <div className="grid grid-cols-3 sm:flex rounded-md border border-[#272e39] bg-[#101318] p-0.5">
           {(['all', 'white', 'black'] as const).map((filter) => (
             <button
               key={filter}
@@ -78,7 +88,7 @@ export const AllOpeningsScreen: React.FC<AllOpeningsScreenProps> = ({
               onClick={() => setSide(filter)}
               aria-pressed={side === filter}
               className={`rounded-xs px-3 py-1.5 text-xs font-medium capitalize transition-colors cursor-pointer ${
-                side === filter ? 'bg-[#248277] text-white font-bold' : 'text-slate-400 hover:text-slate-100'
+                side === filter ? 'bg-[#248277] text-white font-semibold' : 'text-slate-400 hover:text-slate-100'
               }`}
             >
               {filter === 'all' ? 'All' : filter === 'white' ? 'White' : 'Black'}
@@ -95,16 +105,18 @@ export const AllOpeningsScreen: React.FC<AllOpeningsScreenProps> = ({
             isVariationLocked(index, userPlan, isOwner, opening.id)
           ).length;
           const classification = getOpeningClassification(opening.id);
+          const completedCount = opening.variations.filter((variation) =>
+            completedVariationIds.includes(variation.id)
+          ).length;
           const isOpeningCompleted =
-            opening.variations.length > 0 &&
-            opening.variations.every((variation) => completedVariationIds.includes(variation.id));
+            opening.variations.length > 0 && completedCount === opening.variations.length;
 
           return (
             <button
               key={opening.id}
               type="button"
               onClick={() => onSelectOpening(opening.id)}
-              className="group flex flex-col justify-between rounded border border-[#272e39] bg-[#191d24] p-3.5 text-left transition-colors hover:bg-[#212731] hover:border-[#2a9d8f]/75 cursor-pointer"
+              className="klassy-tile group flex flex-col justify-between rounded-lg border border-[#272e39] bg-[#191d24] p-3.5 text-left transition-colors hover:bg-[#1f252e] hover:border-[#2a9d8f]/75 cursor-pointer"
             >
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
@@ -112,37 +124,41 @@ export const AllOpeningsScreen: React.FC<AllOpeningsScreenProps> = ({
                     <span
                       className={`w-2.5 h-2.5 rounded-full shrink-0 border ${
                         opening.side === 'white'
-                          ? 'bg-[#eceae6] border-[#bababa]'
-                          : 'bg-[#1d1b18] border-[#78756f]'
+                          ? 'bg-[#ebd3a8] border-[#c7ad8a]'
+                          : 'bg-[#12151a] border-[#2a9d8f]'
                       }`}
                     />
-                    <span className="font-mono text-xs font-medium text-[#a3a09a]">{opening.ecoCode}</span>
-                    <span className="text-[11px] text-[#78756f]">· {classification}</span>
+                    <span className="font-mono text-xs font-medium text-slate-400">{opening.ecoCode}</span>
+                    <span className="text-[11px] text-slate-500">· {classification}</span>
                   </div>
-                  <h2 className="mt-1.5 text-sm font-semibold text-white group-hover:text-white truncate">
+                  <h2 className="mt-1.5 text-sm font-semibold text-slate-100 group-hover:text-white truncate">
                     {opening.name}
                   </h2>
-                  <p className="mt-0.5 line-clamp-1 text-xs text-[#a3a09a]">{opening.category}</p>
+                  <p className="mt-0.5 line-clamp-1 text-xs text-slate-400">{opening.category}</p>
                 </div>
-                <ChevronRight className="h-4 w-4 text-[#78756f] group-hover:text-[#eceae6] shrink-0 mt-0.5" />
+                <ChevronRight className="h-4 w-4 text-slate-500 group-hover:text-slate-200 shrink-0 mt-0.5" />
               </div>
 
-              <div className="mt-3 flex items-center justify-between border-t border-[#302e2c] pt-2 text-[11px] text-[#a3a09a]">
-                <span>{opening.variations.length} variations</span>
+              <div className="mt-3 flex items-center justify-between border-t border-[#212731] pt-2 text-[11px] text-slate-400">
+                <span>
+                  {completedCount > 0
+                    ? `${completedCount}/${opening.variations.length} completed`
+                    : `${opening.variations.length} variations`}
+                </span>
                 {isOpeningCompleted ? (
                   <span
                     data-testid={`opening-completed-${opening.id}`}
-                    className="inline-flex items-center gap-1 font-medium text-[#629924]"
+                    className="inline-flex items-center gap-1 font-medium text-teal-400"
                   >
-                    <span className="h-1.5 w-1.5 rounded-full bg-[#629924]" />
+                    <span className="h-1.5 w-1.5 rounded-full bg-teal-400" />
                     <span>Completed</span>
                   </span>
                 ) : openingLocked ? (
-                  <span className="inline-flex items-center gap-1 text-[#d5a84c]">
+                  <span className="inline-flex items-center gap-1 text-amber-300">
                     <Lock className="h-3 w-3" /> Pro
                   </span>
                 ) : restrictedVariations ? (
-                  <span className="text-[#a3a09a]">{restrictedVariations} pro lines</span>
+                  <span className="text-slate-400">{restrictedVariations} pro lines</span>
                 ) : (
                   <span className="text-teal-400">Open</span>
                 )}
@@ -152,7 +168,7 @@ export const AllOpeningsScreen: React.FC<AllOpeningsScreenProps> = ({
         })}
       </div>
       {filteredOpenings.length === 0 && (
-        <p className="py-12 text-center text-sm text-[#a3a09a]">No openings match your search.</p>
+        <p className="py-12 text-center text-sm text-slate-400">No openings match your search.</p>
       )}
     </section>
   );
@@ -189,18 +205,18 @@ export const OpeningVariationsScreen: React.FC<OpeningVariationsScreenProps> = (
         <button
           type="button"
           onClick={onBack}
-          className="rounded border border-[#383530] bg-[#262421] p-2 text-[#bababa] transition-colors hover:bg-[#302e2c] hover:text-white cursor-pointer"
+          className="rounded-md border border-[#272e39] bg-[#191d24] p-2 text-slate-400 transition-colors hover:bg-[#212731] hover:text-slate-100 cursor-pointer"
           aria-label="Back to all openings"
         >
           <ArrowLeft className="h-4 w-4" />
         </button>
         <div>
-          <div className="flex items-center gap-2 text-xs text-[#a3a09a]">
+          <div className="flex items-center gap-2 text-xs text-slate-400">
             <span className="font-mono">{opening.ecoCode}</span>
             <span>·</span>
             <span>{opening.side === 'white' ? 'White opening' : 'Black defense'}</span>
           </div>
-          <h1 id="opening-variations-title" className="text-xl font-semibold text-white">
+          <h1 id="opening-variations-title" className="text-lg sm:text-xl font-semibold text-slate-100">
             {opening.name}
           </h1>
         </div>
@@ -208,12 +224,12 @@ export const OpeningVariationsScreen: React.FC<OpeningVariationsScreenProps> = (
     </div>
 
     {opening.accessType === 'PREMIUM' && !isOwner && userPlan === 'none' && (
-      <div className="rounded border border-[#5c4b27] bg-[#262421] px-3 py-2 text-xs text-[#d5a84c]">
+      <div className="rounded-lg border border-[#c9a66b]/40 bg-[#191d24] px-3.5 py-2.5 text-xs text-amber-300">
         This opening is part of the Pro library. You can still unlock individual variations with earned points.
       </div>
     )}
 
-    <div className="rounded border border-[#272e39] bg-[#191d24] p-3.5">
+    <div className="klassy-card rounded-lg border border-[#272e39] bg-[#191d24] p-3.5">
       <VariationSelector
         variations={opening.variations}
         openingId={opening.id}

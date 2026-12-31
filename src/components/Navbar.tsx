@@ -22,6 +22,9 @@ import {
   ArrowLeft,
   Swords,
   Play,
+  Home,
+  Cpu,
+  LineChart,
 } from 'lucide-react';
 import { boardThemes, BoardTheme } from '../utils/boardThemes';
 import { PaidPlanTier } from '../utils/pricingLocks';
@@ -317,7 +320,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             type="button"
             onClick={onToggleFlip}
             title={flipped ? 'Flip to White Perspective' : 'Flip to Black Perspective'}
-            className="p-2 rounded text-slate-400 hover:text-slate-100 hover:bg-[#212731] transition-colors cursor-pointer"
+            className="hidden sm:inline-flex p-2 rounded text-slate-400 hover:text-slate-100 hover:bg-[#212731] transition-colors cursor-pointer"
           >
             <Repeat className="w-4 h-4" />
           </button>
@@ -329,7 +332,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             onClick={onToggleSound}
             aria-pressed={soundEnabled}
             title={soundEnabled ? 'Sound & Voice: ON' : 'Sound & Voice: OFF'}
-            className={`p-2 rounded transition-colors cursor-pointer ${
+            className={`hidden sm:inline-flex p-2 rounded transition-colors cursor-pointer ${
               soundEnabled
                 ? 'text-slate-200 hover:bg-[#212731]'
                 : 'text-slate-500 hover:text-slate-400 hover:bg-[#212731]'
@@ -396,70 +399,94 @@ export const Navbar: React.FC<NavbarProps> = ({
               aria-label="Open settings and options menu"
               aria-controls="navbar-language-menu-panel"
               title="Settings"
-              className="flex list-none cursor-pointer items-center justify-center rounded p-2 text-[#bababa] transition-colors hover:text-white hover:bg-[#302e2c] [&::-webkit-details-marker]:hidden"
+              className="flex list-none cursor-pointer items-center justify-center rounded p-2 text-slate-400 transition-colors hover:text-slate-100 hover:bg-[#212731] [&::-webkit-details-marker]:hidden"
             >
               <Settings className="h-4 w-4" />
             </summary>
             <div
               id="navbar-language-menu-panel"
-              style={{
-                ...panelPlacement,
-                backgroundColor: 'var(--bg-surface, #262421)',
-                borderColor: 'var(--border-color, #383530)',
-                color: 'var(--text-color, #eceae6)',
-              }}
-              className="rounded border p-2 shadow-xl overflow-hidden flex flex-col select-none"
+              style={panelPlacement}
+              className="rounded-lg border border-[#272e39] bg-[#191d24] text-slate-100 p-2 shadow-2xl overflow-hidden flex flex-col select-none"
             >
               {/* SCREEN 1: MAIN MENU */}
               {menuScreen === 'main' && (
                 <div className="flex flex-col gap-1">
-                  <div
-                    className="px-2 py-1 text-[11px] font-semibold uppercase tracking-wider border-b pb-1.5 mb-0.5"
-                    style={{
-                      color: 'var(--text-color-muted, #a3a09a)',
-                      borderColor: 'var(--border-color, #383530)',
-                    }}
-                  >
+                  <div className="px-2 py-1 text-[11px] font-semibold uppercase tracking-wider text-slate-400 border-b border-[#272e39] pb-1.5 mb-0.5">
                     Preferences
+                  </div>
+
+                  {/* Quick toggles on mobile */}
+                  <div className="grid grid-cols-2 gap-1.5 sm:hidden pb-1.5 mb-0.5 border-b border-[#272e39]">
+                    <button
+                      type="button"
+                      onClick={onToggleFlip}
+                      className="flex items-center justify-center gap-1.5 rounded-md border border-[#272e39] bg-[#12151a] px-2.5 py-2 text-xs font-medium text-slate-200 hover:bg-[#212731] cursor-pointer"
+                    >
+                      <Repeat className="h-3.5 w-3.5 text-teal-400" />
+                      <span>Flip Board</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={onToggleSound}
+                      className="flex items-center justify-center gap-1.5 rounded-md border border-[#272e39] bg-[#12151a] px-2.5 py-2 text-xs font-medium text-slate-200 hover:bg-[#212731] cursor-pointer"
+                    >
+                      {soundEnabled ? <Volume2 className="h-3.5 w-3.5 text-teal-400" /> : <VolumeX className="h-3.5 w-3.5 text-slate-500" />}
+                      <span>{soundEnabled ? 'Sound On' : 'Muted'}</span>
+                    </button>
                   </div>
 
                   <button
                     id="menu-btn-language-setting"
                     type="button"
                     onClick={() => setMenuScreen('language')}
-                    className="flex w-full items-center justify-between rounded px-2.5 py-2 text-left transition-colors hover:bg-[#302e2c] cursor-pointer"
+                    className="flex w-full items-center justify-between rounded-md px-2.5 py-2 text-left transition-colors hover:bg-[#212731] cursor-pointer"
                   >
                     <div className="flex items-center gap-2.5">
-                      <Globe className="h-4 w-4 text-[#bababa]" />
+                      <Globe className="h-4 w-4 text-slate-400" />
                       <div>
-                        <div className="text-xs font-medium">Language</div>
-                        <div className="text-[11px]" style={{ color: 'var(--text-color-muted, #a3a09a)' }}>
+                        <div className="text-xs font-medium text-slate-100">Language</div>
+                        <div className="text-[11px] text-slate-400">
                           {currentLanguageObj.nativeName}
                         </div>
                       </div>
                     </div>
-                    <ChevronRight className="h-4 w-4 opacity-60" />
+                    <ChevronRight className="h-4 w-4 text-slate-500" />
                   </button>
 
                   <button
                     id="menu-btn-board-setting"
                     type="button"
                     onClick={() => setMenuScreen('board_root')}
-                    className="flex w-full items-center justify-between rounded px-2.5 py-2 text-left transition-colors hover:bg-[#302e2c] cursor-pointer"
+                    className="flex w-full items-center justify-between rounded-md px-2.5 py-2 text-left transition-colors hover:bg-[#212731] cursor-pointer"
                   >
                     <div className="flex items-center gap-2.5">
-                      <Sliders className="h-4 w-4 text-[#bababa]" />
+                      <Sliders className="h-4 w-4 text-slate-400" />
                       <div>
-                        <div className="text-xs font-medium">Board & Sound</div>
-                        <div className="text-[11px]" style={{ color: 'var(--text-color-muted, #a3a09a)' }}>
+                        <div className="text-xs font-medium text-slate-100">Board & Sound</div>
+                        <div className="text-[11px] text-slate-400">
                           {currentBoardThemeObj.name} · {currentSoundSystemObj.name}
                         </div>
                       </div>
                     </div>
-                    <ChevronRight className="h-4 w-4 opacity-60" />
+                    <ChevronRight className="h-4 w-4 text-slate-500" />
                   </button>
 
-                  <div className="my-1 border-t" style={{ borderColor: 'var(--border-color, #383530)' }} />
+                  <div className="my-1 border-t border-[#272e39]" />
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onOpenHelp();
+                      closeMenu();
+                    }}
+                    className="flex sm:hidden w-full items-center justify-between rounded-md px-2.5 py-2 text-left transition-colors hover:bg-[#212731] cursor-pointer"
+                  >
+                    <div className="flex items-center gap-2.5">
+                      <HelpCircle className="h-4 w-4 text-slate-400" />
+                      <span className="text-xs font-medium text-slate-100">Study Guide</span>
+                    </div>
+                    <ChevronRight className="h-4 w-4 text-slate-500" />
+                  </button>
 
                   <button
                     id="menu-btn-app-tour"
@@ -468,13 +495,13 @@ export const Navbar: React.FC<NavbarProps> = ({
                       onReplayAppTour();
                       closeMenu();
                     }}
-                    className="flex w-full items-center justify-between rounded px-2.5 py-2 text-left transition-colors hover:bg-[#302e2c] cursor-pointer"
+                    className="flex w-full items-center justify-between rounded-md px-2.5 py-2 text-left transition-colors hover:bg-[#212731] cursor-pointer"
                   >
                     <div className="flex items-center gap-2.5">
-                      <GraduationCap className="h-4 w-4 text-[#bababa]" />
-                      <span className="text-xs font-medium">App Tour</span>
+                      <GraduationCap className="h-4 w-4 text-slate-400" />
+                      <span className="text-xs font-medium text-slate-100">App Tour</span>
                     </div>
-                    <ChevronRight className="h-4 w-4 opacity-60" />
+                    <ChevronRight className="h-4 w-4 text-slate-500" />
                   </button>
 
                   <button
@@ -484,13 +511,13 @@ export const Navbar: React.FC<NavbarProps> = ({
                       onReplayChessBasics();
                       closeMenu();
                     }}
-                    className="flex w-full items-center justify-between rounded px-2.5 py-2 text-left transition-colors hover:bg-[#302e2c] cursor-pointer"
+                    className="flex w-full items-center justify-between rounded-md px-2.5 py-2 text-left transition-colors hover:bg-[#212731] cursor-pointer"
                   >
                     <div className="flex items-center gap-2.5">
-                      <BookOpen className="h-4 w-4 text-[#bababa]" />
-                      <span className="text-xs font-medium">Chess Basics</span>
+                      <BookOpen className="h-4 w-4 text-slate-400" />
+                      <span className="text-xs font-medium text-slate-100">Chess Basics</span>
                     </div>
-                    <ChevronRight className="h-4 w-4 opacity-60" />
+                    <ChevronRight className="h-4 w-4 text-slate-500" />
                   </button>
                 </div>
               )}
@@ -498,39 +525,34 @@ export const Navbar: React.FC<NavbarProps> = ({
               {/* SCREEN 2: LANGUAGE SETTING */}
               {menuScreen === 'language' && (
                 <div className="flex flex-col h-full overflow-hidden">
-                  <div className="shrink-0 pb-2 border-b" style={{ borderColor: 'var(--border-color, #383530)' }}>
+                  <div className="shrink-0 pb-2 border-b border-[#272e39]">
                     <div className="flex items-center justify-between mb-2">
                       <button
                         type="button"
                         onClick={() => setMenuScreen('main')}
-                        className="flex items-center gap-1 text-xs font-medium text-[#3893e8] hover:underline cursor-pointer"
+                        className="flex items-center gap-1 text-xs font-medium text-teal-400 hover:underline cursor-pointer"
                       >
                         <ArrowLeft className="h-3.5 w-3.5" />
                         <span>Back</span>
                       </button>
-                      <span className="text-[11px] font-semibold uppercase tracking-wider" style={{ color: 'var(--text-color-muted, #a3a09a)' }}>
+                      <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
                         Language ({languages.length})
                       </span>
                     </div>
 
                     <label className="relative block">
-                      <Search className="absolute left-2.5 top-2 h-3.5 w-3.5 opacity-60" />
+                      <Search className="absolute left-2.5 top-2 h-3.5 w-3.5 text-slate-500" />
                       <input
                         type="search"
                         value={languageSearch}
                         onChange={(event) => setLanguageSearch(event.target.value)}
                         placeholder="Search languages..."
                         aria-label="Search languages"
-                        className="w-full rounded border py-1.5 pl-8 pr-2 text-xs outline-none focus:border-[#3893e8]"
-                        style={{
-                          backgroundColor: 'var(--bg-card-subtle, #1d1b18)',
-                          borderColor: 'var(--border-color, #383530)',
-                          color: 'var(--text-color, #eceae6)',
-                        }}
+                        className="w-full rounded-md border border-[#272e39] bg-[#12151a] py-1.5 pl-8 pr-2 text-xs text-slate-100 placeholder:text-slate-500 outline-none focus:border-[#2a9d8f]"
                       />
                     </label>
                     {translationStatus && (
-                      <p role="status" aria-live="polite" className="mt-1.5 rounded border border-[#383530] bg-[#1d1b18] p-1.5 text-[10px]">
+                      <p role="status" aria-live="polite" className="mt-1.5 rounded border border-[#272e39] bg-[#12151a] p-1.5 text-[10px] text-slate-300">
                         {translationStatus}
                       </p>
                     )}
@@ -548,23 +570,23 @@ export const Navbar: React.FC<NavbarProps> = ({
                         }}
                         aria-current={language === option.code ? 'true' : undefined}
                         aria-pressed={language === option.code}
-                        className={`flex w-full items-center justify-between rounded px-2.5 py-1.5 text-left text-xs transition-colors cursor-pointer ${
+                        className={`flex w-full items-center justify-between rounded-md px-2.5 py-2 text-left text-xs transition-colors cursor-pointer ${
                           language === option.code
-                            ? 'bg-[#629924]/20 text-white font-semibold'
-                            : 'hover:bg-[#302e2c]'
+                            ? 'bg-[#2a9d8f]/20 text-white font-semibold'
+                            : 'text-slate-200 hover:bg-[#212731]'
                         }`}
                       >
                         <span className="flex min-w-0 flex-col">
                           <span data-no-translate="true" className="truncate font-medium">{option.nativeName}</span>
                           {option.nativeName !== option.name && (
-                            <span data-no-translate="true" className="truncate text-[10px] opacity-70">{option.name}</span>
+                            <span data-no-translate="true" className="truncate text-[10px] text-slate-400">{option.name}</span>
                           )}
                         </span>
-                        {language === option.code && <Check className="h-3.5 w-3.5 text-[#629924] shrink-0" />}
+                        {language === option.code && <Check className="h-3.5 w-3.5 text-teal-400 shrink-0" />}
                       </button>
                     ))}
                     {filteredLanguages.length === 0 && (
-                      <p className="px-2 py-4 text-center text-xs opacity-60">No languages found</p>
+                      <p className="px-2 py-4 text-center text-xs text-slate-500">No languages found</p>
                     )}
                   </div>
                 </div>
@@ -573,16 +595,16 @@ export const Navbar: React.FC<NavbarProps> = ({
               {/* SCREEN 3: BOARD SETTING ROOT */}
               {menuScreen === 'board_root' && (
                 <div className="flex flex-col gap-1.5">
-                  <div className="flex items-center justify-between border-b pb-1.5" style={{ borderColor: 'var(--border-color, #383530)' }}>
+                  <div className="flex items-center justify-between border-b border-[#272e39] pb-1.5">
                     <button
                       type="button"
                       onClick={() => setMenuScreen('main')}
-                      className="flex items-center gap-1 text-xs font-medium text-[#3893e8] hover:underline cursor-pointer"
+                      className="flex items-center gap-1 text-xs font-medium text-teal-400 hover:underline cursor-pointer"
                     >
                       <ArrowLeft className="h-3.5 w-3.5" />
                       <span>Back</span>
                     </button>
-                    <span className="text-[11px] font-semibold uppercase tracking-wider" style={{ color: 'var(--text-color-muted, #a3a09a)' }}>
+                    <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
                       Board & Sound
                     </span>
                   </div>
@@ -591,40 +613,40 @@ export const Navbar: React.FC<NavbarProps> = ({
                     id="menu-btn-sub-board-setting"
                     type="button"
                     onClick={() => setMenuScreen('board_theme')}
-                    className="flex w-full items-center justify-between rounded px-2.5 py-2.5 text-left transition-colors hover:bg-[#302e2c] cursor-pointer"
+                    className="flex w-full items-center justify-between rounded-md px-2.5 py-2.5 text-left transition-colors hover:bg-[#212731] cursor-pointer"
                   >
                     <div className="flex items-center gap-2.5">
-                      <Palette className="h-4 w-4 text-[#bababa]" />
+                      <Palette className="h-4 w-4 text-slate-400" />
                       <div>
-                        <div className="text-xs font-medium">Board Theme</div>
-                        <div className="text-[11px] flex items-center gap-1.5 mt-0.5" style={{ color: 'var(--text-color-muted, #a3a09a)' }}>
+                        <div className="text-xs font-medium text-slate-100">Board Theme</div>
+                        <div className="text-[11px] text-slate-400 flex items-center gap-1.5 mt-0.5">
                           <span>{currentBoardThemeObj.name}</span>
-                          <span className="inline-flex rounded-xs overflow-hidden border border-[#524e47]">
+                          <span className="inline-flex rounded-xs overflow-hidden border border-[#323a46]">
                             <span className={`w-2.5 h-2.5 ${currentBoardThemeObj.lightSquare}`} />
                             <span className={`w-2.5 h-2.5 ${currentBoardThemeObj.darkSquare}`} />
                           </span>
                         </div>
                       </div>
                     </div>
-                    <ChevronRight className="h-4 w-4 opacity-60" />
+                    <ChevronRight className="h-4 w-4 text-slate-500" />
                   </button>
 
                   <button
                     id="menu-btn-sub-sound-setting"
                     type="button"
                     onClick={() => setMenuScreen('sound_setting')}
-                    className="flex w-full items-center justify-between rounded px-2.5 py-2.5 text-left transition-colors hover:bg-[#302e2c] cursor-pointer"
+                    className="flex w-full items-center justify-between rounded-md px-2.5 py-2.5 text-left transition-colors hover:bg-[#212731] cursor-pointer"
                   >
                     <div className="flex items-center gap-2.5">
-                      <Volume2 className="h-4 w-4 text-[#bababa]" />
+                      <Volume2 className="h-4 w-4 text-slate-400" />
                       <div>
-                        <div className="text-xs font-medium">Sound Theme</div>
-                        <div className="text-[11px] mt-0.5" style={{ color: 'var(--text-color-muted, #a3a09a)' }}>
+                        <div className="text-xs font-medium text-slate-100">Sound Theme</div>
+                        <div className="text-[11px] text-slate-400 mt-0.5">
                           {currentSoundSystemObj.name}
                         </div>
                       </div>
                     </div>
-                    <ChevronRight className="h-4 w-4 opacity-60" />
+                    <ChevronRight className="h-4 w-4 text-slate-500" />
                   </button>
                 </div>
               )}
@@ -632,16 +654,16 @@ export const Navbar: React.FC<NavbarProps> = ({
               {/* SCREEN 4: BOARD THEME PICKER */}
               {menuScreen === 'board_theme' && (
                 <div className="flex flex-col h-full overflow-hidden">
-                  <div className="shrink-0 pb-2 border-b flex items-center justify-between" style={{ borderColor: 'var(--border-color, #383530)' }}>
+                  <div className="shrink-0 pb-2 border-b border-[#272e39] flex items-center justify-between">
                     <button
                       type="button"
                       onClick={() => setMenuScreen('board_root')}
-                      className="flex items-center gap-1 text-xs font-medium text-[#3893e8] hover:underline cursor-pointer"
+                      className="flex items-center gap-1 text-xs font-medium text-teal-400 hover:underline cursor-pointer"
                     >
                       <ArrowLeft className="h-3.5 w-3.5" />
                       <span>Back</span>
                     </button>
-                    <span className="text-[11px] font-semibold uppercase tracking-wider" style={{ color: 'var(--text-color-muted, #a3a09a)' }}>
+                    <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
                       Board Theme
                     </span>
                   </div>
@@ -657,12 +679,12 @@ export const Navbar: React.FC<NavbarProps> = ({
                             onChangeBoardTheme(theme.id);
                             chessAudio.playMove();
                           }}
-                          className={`flex w-full items-center justify-between rounded px-2.5 py-2 text-left text-xs transition-colors cursor-pointer ${
-                            isSelected ? 'bg-[#629924]/20 font-semibold' : 'hover:bg-[#302e2c]'
+                          className={`flex w-full items-center justify-between rounded-md px-2.5 py-2 text-left text-xs transition-colors cursor-pointer ${
+                            isSelected ? 'bg-[#2a9d8f]/20 text-white font-semibold' : 'text-slate-200 hover:bg-[#212731]'
                           }`}
                         >
                           <div className="flex items-center gap-2.5">
-                            <div className="w-6 h-6 rounded-xs border border-[#524e47] overflow-hidden flex flex-wrap shrink-0">
+                            <div className="w-6 h-6 rounded-xs border border-[#323a46] overflow-hidden flex flex-wrap shrink-0">
                               <div className={`w-3 h-3 ${theme.lightSquare}`} />
                               <div className={`w-3 h-3 ${theme.darkSquare}`} />
                               <div className={`w-3 h-3 ${theme.darkSquare}`} />
@@ -670,7 +692,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                             </div>
                             <span>{theme.name}</span>
                           </div>
-                          {isSelected && <Check className="h-4 w-4 text-[#629924] shrink-0" />}
+                          {isSelected && <Check className="h-4 w-4 text-teal-400 shrink-0" />}
                         </button>
                       );
                     })}
@@ -681,28 +703,28 @@ export const Navbar: React.FC<NavbarProps> = ({
               {/* SCREEN 5: SOUND SYSTEMS */}
               {menuScreen === 'sound_setting' && (
                 <div className="flex flex-col h-full overflow-hidden">
-                  <div className="shrink-0 pb-2 border-b" style={{ borderColor: 'var(--border-color, #383530)' }}>
+                  <div className="shrink-0 pb-2 border-b border-[#272e39]">
                     <div className="flex items-center justify-between mb-1.5">
                       <button
                         type="button"
                         onClick={() => setMenuScreen('board_root')}
-                        className="flex items-center gap-1 text-xs font-medium text-[#3893e8] hover:underline cursor-pointer"
+                        className="flex items-center gap-1 text-xs font-medium text-teal-400 hover:underline cursor-pointer"
                       >
                         <ArrowLeft className="h-3.5 w-3.5" />
                         <span>Back</span>
                       </button>
-                      <span className="text-[11px] font-semibold uppercase tracking-wider" style={{ color: 'var(--text-color-muted, #a3a09a)' }}>
+                      <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
                         Sound Theme
                       </span>
                     </div>
 
-                    <div className="flex items-center justify-between rounded px-2 py-1.5 bg-[#1d1b18] border border-[#383530]">
-                      <span className="text-xs font-medium">Audio Output</span>
+                    <div className="flex items-center justify-between rounded-md px-2.5 py-1.5 bg-[#12151a] border border-[#272e39]">
+                      <span className="text-xs font-medium text-slate-200">Audio Output</span>
                       <button
                         type="button"
                         onClick={onToggleSound}
-                        className={`text-[11px] font-semibold px-2 py-0.5 rounded cursor-pointer ${
-                          soundEnabled ? 'bg-[#629924] text-white' : 'bg-[#302e2c] text-[#a3a09a]'
+                        className={`text-[11px] font-semibold px-2.5 py-0.5 rounded cursor-pointer ${
+                          soundEnabled ? 'bg-[#248277] text-white' : 'bg-[#212731] text-slate-400'
                         }`}
                       >
                         {soundEnabled ? 'On' : 'Muted'}
@@ -717,17 +739,17 @@ export const Navbar: React.FC<NavbarProps> = ({
                         <div
                           key={sys.id}
                           onClick={() => handleSelectSoundSystem(sys.id)}
-                          className={`rounded border p-2 transition-colors cursor-pointer ${
+                          className={`rounded-md border p-2 transition-colors cursor-pointer ${
                             isSelected
-                              ? 'border-[#629924] bg-[#629924]/15'
-                              : 'border-[#383530] hover:bg-[#302e2c]'
+                              ? 'border-[#2a9d8f] bg-[#2a9d8f]/15'
+                              : 'border-[#272e39] hover:bg-[#212731]'
                           }`}
                         >
                           <div className="flex items-center justify-between mb-0.5">
-                            <span className="text-xs font-semibold">{sys.name}</span>
-                            {isSelected && <Check className="h-3.5 w-3.5 text-[#629924]" />}
+                            <span className="text-xs font-semibold text-slate-100">{sys.name}</span>
+                            {isSelected && <Check className="h-3.5 w-3.5 text-teal-400" />}
                           </div>
-                          <p className="text-[10px] opacity-70 mb-1.5 leading-snug">{sys.description}</p>
+                          <p className="text-[10px] text-slate-400 mb-1.5 leading-snug">{sys.description}</p>
                           <div className="flex items-center gap-1.5">
                             <button
                               type="button"
@@ -735,7 +757,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                                 e.stopPropagation();
                                 chessAudio.playMove(sys.id);
                               }}
-                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#1d1b18] border border-[#383530] hover:bg-[#302e2c] text-[10px] cursor-pointer"
+                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#12151a] border border-[#272e39] hover:bg-[#212731] text-[10px] text-slate-200 cursor-pointer"
                             >
                               <Play className="h-2.5 w-2.5" /> Move
                             </button>
@@ -745,7 +767,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                                 e.stopPropagation();
                                 chessAudio.playCapture(sys.id);
                               }}
-                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#1d1b18] border border-[#383530] hover:bg-[#302e2c] text-[10px] cursor-pointer"
+                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#12151a] border border-[#272e39] hover:bg-[#212731] text-[10px] text-slate-200 cursor-pointer"
                             >
                               <Swords className="h-2.5 w-2.5" /> Capture
                             </button>
@@ -798,47 +820,74 @@ export const Navbar: React.FC<NavbarProps> = ({
         </div>
       </div>
 
-      {/* Mobile Secondary Navigation Strip */}
-      <nav aria-label="Mobile navigation" className="flex md:hidden items-center justify-around border-t border-[#272e39] bg-[#161a21] h-10 px-1">
-        <button
-          type="button"
-          onClick={() => onNavigateScreen?.('home')}
-          className={`flex-1 h-full text-xs font-medium border-b-2 ${activeScreen === 'home' ? 'text-slate-100 border-[#2a9d8f]' : 'text-slate-400 border-transparent'}`}
-        >
-          Home
-        </button>
-        <button
-          type="button"
-          onClick={() => onNavigateScreen?.('openings')}
-          className={`flex-1 h-full text-xs font-medium border-b-2 ${activeScreen === 'openings' || activeScreen === 'variations' || activeScreen === 'study' ? 'text-slate-100 border-[#2a9d8f]' : 'text-slate-400 border-transparent'}`}
-        >
-          Openings
-        </button>
-        <button
-          type="button"
-          onClick={() => onNavigateScreen?.('analysis')}
-          className={`flex-1 h-full text-xs font-medium border-b-2 ${activeScreen === 'analysis' ? 'text-slate-100 border-[#2a9d8f]' : 'text-slate-400 border-transparent'}`}
-        >
-          Analysis
-        </button>
-        {onOpenPractice && (
+      {/* Mobile Fixed Bottom Navigation Bar (thumb-friendly) */}
+      <nav
+        aria-label="Mobile navigation"
+        className="md:hidden fixed bottom-0 inset-x-0 z-40 border-t border-[#272e39] bg-[#161a21]/95 backdrop-blur-md pb-safe"
+      >
+        <div className="grid grid-cols-5 h-14 max-w-lg mx-auto">
           <button
             type="button"
-            onClick={onOpenPractice}
-            className="flex-1 h-full text-xs font-medium text-slate-400 border-b-2 border-transparent"
+            onClick={() => onNavigateScreen?.('home')}
+            className={`relative flex flex-col items-center justify-center gap-0.5 text-[10px] font-medium transition-colors cursor-pointer ${
+              activeScreen === 'home' ? 'text-teal-400' : 'text-slate-400 hover:text-slate-200'
+            }`}
           >
-            Practice
+            {activeScreen === 'home' && <span className="absolute top-0 inset-x-3 h-0.5 rounded-b bg-[#2a9d8f]" />}
+            <Home className="w-4 h-4" />
+            <span>Home</span>
           </button>
-        )}
-        {onOpenOnline && (
           <button
             type="button"
-            onClick={onOpenOnline}
-            className="flex-1 h-full text-xs font-medium text-slate-400 border-b-2 border-transparent"
+            onClick={() => onNavigateScreen?.('openings')}
+            className={`relative flex flex-col items-center justify-center gap-0.5 text-[10px] font-medium transition-colors cursor-pointer ${
+              activeScreen === 'openings' || activeScreen === 'variations' || activeScreen === 'study'
+                ? 'text-teal-400'
+                : 'text-slate-400 hover:text-slate-200'
+            }`}
           >
-            Online
+            {(activeScreen === 'openings' || activeScreen === 'variations' || activeScreen === 'study') && (
+              <span className="absolute top-0 inset-x-3 h-0.5 rounded-b bg-[#2a9d8f]" />
+            )}
+            <BookOpen className="w-4 h-4" />
+            <span>Openings</span>
           </button>
-        )}
+          <button
+            type="button"
+            onClick={() => onNavigateScreen?.('analysis')}
+            className={`relative flex flex-col items-center justify-center gap-0.5 text-[10px] font-medium transition-colors cursor-pointer ${
+              activeScreen === 'analysis' ? 'text-teal-400' : 'text-slate-400 hover:text-slate-200'
+            }`}
+          >
+            {activeScreen === 'analysis' && <span className="absolute top-0 inset-x-3 h-0.5 rounded-b bg-[#2a9d8f]" />}
+            <LineChart className="w-4 h-4" />
+            <span>Analysis</span>
+          </button>
+          {onOpenPractice ? (
+            <button
+              type="button"
+              onClick={onOpenPractice}
+              className="relative flex flex-col items-center justify-center gap-0.5 text-[10px] font-medium text-slate-400 hover:text-slate-200 transition-colors cursor-pointer"
+            >
+              <Cpu className="w-4 h-4" />
+              <span>Practice</span>
+            </button>
+          ) : (
+            <span />
+          )}
+          {onOpenOnline ? (
+            <button
+              type="button"
+              onClick={onOpenOnline}
+              className="relative flex flex-col items-center justify-center gap-0.5 text-[10px] font-medium text-slate-400 hover:text-slate-200 transition-colors cursor-pointer"
+            >
+              <Swords className="w-4 h-4" />
+              <span>Online</span>
+            </button>
+          ) : (
+            <span />
+          )}
+        </div>
       </nav>
     </header>
   );

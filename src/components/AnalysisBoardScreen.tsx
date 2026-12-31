@@ -421,13 +421,41 @@ export const AnalysisBoardScreen: React.FC<AnalysisBoardScreenProps> = ({
       </div>
 
       {/* Main Analysis Workspace: Eval Bar + Board + Stockfish MultiPV Panel */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-        {/* Left: Vertical Eval Bar + Interactive Chessboard */}
-        <div className="lg:col-span-7 flex items-stretch justify-center gap-2.5">
-          {/* Vertical Eval Bar */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5 items-start">
+        {/* Left: Responsive Eval Bar (Horizontal on Mobile, Vertical on Desktop) + Interactive Chessboard */}
+        <div className="lg:col-span-7 flex flex-col sm:flex-row items-stretch justify-center gap-2 sm:gap-2.5">
+          {/* Mobile Horizontal Eval Bar (gives chessboard full phone width) */}
           <div
             aria-label={`Stockfish evaluation ${formattedEval}`}
-            className="w-7 sm:w-8 shrink-0 rounded-[3px] border border-[#323a46] bg-[#101318] overflow-hidden flex flex-col relative select-none"
+            className="sm:hidden w-full max-w-[560px] mx-auto h-6 rounded-[4px] border border-[#323a46] bg-[#101318] overflow-hidden flex relative select-none"
+          >
+            <div
+              className="h-full bg-[#ebd3a8] transition-[width] duration-300 flex items-center pl-2"
+              style={{ width: `${whiteBarPct}%` }}
+            >
+              {whiteBarPct >= 50 && (
+                <span className="text-[10px] font-mono font-bold text-[#12151a] leading-none">
+                  {formattedEval}
+                </span>
+              )}
+            </div>
+            <div
+              className="h-full bg-[#191d24] transition-[width] duration-300 flex items-center justify-end pr-2"
+              style={{ width: `${100 - whiteBarPct}%` }}
+            >
+              {whiteBarPct < 50 && (
+                <span className="text-[10px] font-mono font-bold text-slate-200 leading-none">
+                  {formattedEval}
+                </span>
+              )}
+            </div>
+            <div className="pointer-events-none absolute inset-y-0 left-1/2 w-px bg-[#248277]/70" />
+          </div>
+
+          {/* Desktop Vertical Eval Bar */}
+          <div
+            aria-label={`Stockfish evaluation ${formattedEval}`}
+            className="hidden sm:flex w-8 shrink-0 rounded-[3px] border border-[#323a46] bg-[#101318] overflow-hidden flex-col relative select-none"
           >
             <div
               className="w-full bg-[#191d24] transition-[height] duration-300 flex items-start justify-center pt-1.5"
@@ -453,7 +481,7 @@ export const AnalysisBoardScreen: React.FC<AnalysisBoardScreenProps> = ({
           </div>
 
           {/* Interactive Board */}
-          <div className="flex-1 max-w-[560px]">
+          <div className="flex-1 w-full max-w-[560px] mx-auto">
             <Chessboard
               fen={currentFen}
               flipped={flipped}
@@ -467,7 +495,7 @@ export const AnalysisBoardScreen: React.FC<AnalysisBoardScreenProps> = ({
         </div>
 
         {/* Right: Stockfish 3-Line Evaluation + Move List + Controls */}
-        <div className="lg:col-span-5 flex flex-col rounded border border-[#272e39] bg-[#191d24] overflow-hidden">
+        <div className="klassy-card lg:col-span-5 flex flex-col rounded-lg border border-[#272e39] bg-[#191d24] overflow-hidden">
           {/* Stockfish Engine Header */}
           <div className="px-3.5 py-2.5 border-b border-[#272e39] bg-[#161a21] flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
@@ -605,7 +633,7 @@ export const AnalysisBoardScreen: React.FC<AnalysisBoardScreenProps> = ({
               type="button"
               onClick={() => setCurrentPly(0)}
               disabled={currentPly === 0}
-              className="py-2.5 flex items-center justify-center text-slate-400 hover:bg-[#212731] hover:text-white disabled:opacity-35 cursor-pointer"
+              className="min-h-[44px] sm:min-h-0 sm:py-2.5 flex items-center justify-center text-slate-400 hover:bg-[#212731] hover:text-white disabled:opacity-35 cursor-pointer"
               title="Start position"
             >
               <ChevronsLeft className="h-4 w-4" />
@@ -614,7 +642,7 @@ export const AnalysisBoardScreen: React.FC<AnalysisBoardScreenProps> = ({
               type="button"
               onClick={() => setCurrentPly((p) => Math.max(0, p - 1))}
               disabled={currentPly === 0}
-              className="py-2.5 flex items-center justify-center text-slate-400 hover:bg-[#212731] hover:text-white disabled:opacity-35 cursor-pointer"
+              className="min-h-[44px] sm:min-h-0 sm:py-2.5 flex items-center justify-center text-slate-400 hover:bg-[#212731] hover:text-white disabled:opacity-35 cursor-pointer"
               title="Previous move"
             >
               <ChevronLeft className="h-4 w-4" />
@@ -623,7 +651,7 @@ export const AnalysisBoardScreen: React.FC<AnalysisBoardScreenProps> = ({
               type="button"
               onClick={() => setCurrentPly((p) => Math.min(moves.length, p + 1))}
               disabled={currentPly >= moves.length}
-              className="py-2.5 flex items-center justify-center text-slate-400 hover:bg-[#212731] hover:text-white disabled:opacity-35 cursor-pointer"
+              className="min-h-[44px] sm:min-h-0 sm:py-2.5 flex items-center justify-center text-slate-400 hover:bg-[#212731] hover:text-white disabled:opacity-35 cursor-pointer"
               title="Next move"
             >
               <ChevronRight className="h-4 w-4" />
@@ -632,7 +660,7 @@ export const AnalysisBoardScreen: React.FC<AnalysisBoardScreenProps> = ({
               type="button"
               onClick={() => setCurrentPly(moves.length)}
               disabled={currentPly >= moves.length}
-              className="py-2.5 flex items-center justify-center text-slate-400 hover:bg-[#212731] hover:text-white disabled:opacity-35 cursor-pointer"
+              className="min-h-[44px] sm:min-h-0 sm:py-2.5 flex items-center justify-center text-slate-400 hover:bg-[#212731] hover:text-white disabled:opacity-35 cursor-pointer"
               title="Final move"
             >
               <ChevronsRight className="h-4 w-4" />

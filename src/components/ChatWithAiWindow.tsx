@@ -307,12 +307,12 @@ export const ChatWithAiWindow: React.FC<ChatWithAiWindowProps> = ({
   return (
     <div
       id="chat-with-ai-floating-window"
-      className={`chat-ai-window fixed z-50 transition-all duration-300 flex flex-col bg-[#14171f] border border-zinc-700/80 rounded-2xl shadow-2xl shadow-black/80 backdrop-blur-md overflow-hidden ${
+      className={`chat-ai-window fixed z-50 transition-all duration-300 flex flex-col bg-[#161a21] border border-[#272e39] rounded-2xl shadow-2xl shadow-black/80 backdrop-blur-md overflow-hidden ${
         isMinimized
-          ? 'bottom-5 right-5 w-80 h-14'
+          ? 'bottom-16 right-3 sm:bottom-5 sm:right-5 w-[min(20rem,calc(100vw-1.5rem))] h-14'
           : isExpanded
-          ? 'bottom-4 right-4 sm:bottom-6 sm:right-6 w-[95vw] sm:w-[560px] h-[85vh] max-h-[800px]'
-          : 'bottom-4 right-4 sm:bottom-6 sm:right-6 w-[95vw] sm:w-[440px] h-[560px] max-h-[85vh]'
+          ? 'inset-x-2 bottom-16 sm:inset-x-auto sm:bottom-6 sm:right-6 sm:w-[560px] h-[min(800px,calc(100dvh-6.5rem))] sm:h-[85vh] max-h-[800px]'
+          : 'inset-x-2 bottom-16 sm:inset-x-auto sm:bottom-6 sm:right-6 sm:w-[440px] h-[min(560px,calc(100dvh-6.5rem))] sm:h-[560px] sm:max-h-[85vh]'
       }`}
     >
       {/* Floating Window Header with required title "chat with ai" */}
